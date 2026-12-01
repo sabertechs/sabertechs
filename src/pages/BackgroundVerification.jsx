@@ -17,7 +17,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { updateEntity, bulkUpdateEntities } from "@/lib/entityMutations";
+import { getBgvBlockers } from "@/lib/bgv";
 
 export default function BackgroundVerification() {
   const queryClient = useQueryClient();
@@ -44,14 +46,35 @@ export default function BackgroundVerification() {
   });
 
   const handleApprove = async (employeeIds) => {
-    const total = employeeIds.length;
+    // Aadhaar & PAN number are mandatory — never approve without them
+    const blocked = [];
+    const approvableIds = [];
+    employeeIds.forEach((id) => {
+      const emp = employees.find(e => e.id === id);
+      const missing = getBgvBlockers(emp);
+      if (missing.length > 0) {
+        blocked.push(`${emp?.full_name || 'Employee'} — ${missing.join(' and ')} missing`);
+      } else {
+        approvableIds.push(id);
+      }
+    });
+
+    if (blocked.length > 0) {
+      toast.error('BGV cannot be approved without Aadhaar and PAN number', {
+        description: blocked.join(' • '),
+        duration: 8000
+      });
+    }
+    if (approvableIds.length === 0) return;
+
+    const total = approvableIds.length;
     if (total > 1) {
       setBulkProcessing(true);
       setBulkProgress({ current: 0, total, action: 'Approving' });
     }
     
-    for (let i = 0; i < employeeIds.length; i++) {
-      const id = employeeIds[i];
+    for (let i = 0; i < approvableIds.length; i++) {
+      const id = approvableIds[i];
       await updateEntity('Employee', id, { 
         bg_verification_status: 'approved',
         status: 'active'
@@ -91,6 +114,16 @@ export default function BackgroundVerification() {
   };
 
   const generateVerificationPDF = async (employee) => {
+    if (employee.bg_verification_status !== 'approved') {
+      toast.error('BGV report can be downloaded only after the verification is approved');
+      return;
+    }
+    const missing = getBgvBlockers(employee);
+    if (missing.length > 0) {
+      toast.error(`Cannot download BGV report — ${missing.join(' and ')} missing`);
+      return;
+    }
+
     setGeneratingPdf(true);
     
     const htmlContent = `
@@ -362,8 +395,12 @@ export default function BackgroundVerification() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-slate-600">{emp.aadhaar_number || '-'}</td>
-                    <td className="px-6 py-4 text-slate-600">{emp.pan_number || '-'}</td>
+                    <td className="px-6 py-4 text-slate-600">
+                      {emp.aadhaar_number || <span className="text-xs font-medium text-red-600">Missing</span>}
+                    </td>
+                    <td className="px-6 py-4 text-slate-600">
+                      {emp.pan_number || <span className="text-xs font-medium text-red-600">Missing</span>}
+                    </td>
                     <td className="px-6 py-4">
                       <div className="flex gap-1">
                         {emp.aadhaar_document && (

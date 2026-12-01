@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { getBgvBlockers } from "@/lib/bgv";
 import {
   Search,
   Plus,
@@ -661,6 +662,15 @@ export default function Freelancers() {
   };
 
   const generateBGVPDF = (emp) => {
+    if (emp.bg_verification_status !== 'approved') {
+      toast.error('BGV report is available only after the background verification is approved');
+      return;
+    }
+    const missing = getBgvBlockers(emp);
+    if (missing.length > 0) {
+      toast.error(`Cannot download BGV report — ${missing.join(' and ')} missing`);
+      return;
+    }
     generatePDFWithMonkey(emp, 'bgv');
   };
 
