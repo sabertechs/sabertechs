@@ -33,6 +33,7 @@ export default function PayslipManagement() {
   const [bulkMonth, setBulkMonth] = useState(new Date().getMonth() + 1);
   const [bulkYear, setBulkYear] = useState(new Date().getFullYear());
   const [bulkResults, setBulkResults] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     employee_email: "",
     month: MONTHS[new Date().getMonth()],
@@ -44,6 +45,7 @@ export default function PayslipManagement() {
     pf_deduction: "",
     tax_deduction: "",
     other_deductions: "",
+    payable_days: "",
     payment_status: "pending"
   });
 
@@ -59,25 +61,6 @@ export default function PayslipManagement() {
   const { data: payslips = [] } = useQuery({
     queryKey: ['payslips'],
     queryFn: () => base44.entities.Payslip.list('-created_date'),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data) => createEntity('Payslip', data),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['payslips']);
-      setShowCreateDialog(false);
-      resetForm();
-    }
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => updateEntity('Payslip', id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['payslips']);
-      setShowCreateDialog(false);
-      setSelectedPayslip(null);
-      resetForm();
-    }
   });
 
   const deleteMutation = useMutation({
@@ -97,6 +80,7 @@ export default function PayslipManagement() {
       pf_deduction: "",
       tax_deduction: "",
       other_deductions: "",
+      payable_days: "",
       payment_status: "pending"
     });
   };
@@ -134,13 +118,18 @@ export default function PayslipManagement() {
     return { gross, deductions, net: gross - deductions };
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     const emp = employees.find(e => e.email === formData.employee_email);
     const totals = calculateTotals();
-    createMutation.mutate({
-      ...formData,
+    const month = formData.month;
+    const year = Number(formData.year);
+    const payload = {
+      employee_email: formData.employee_email,
       employee_id: emp?.employee_id,
       employee_name: emp?.full_name,
+      month,
+      year,
+      payslip_key: `${formData.employee_email}|${month}|${year}`,
       basic_salary: parseFloat(formData.basic_salary) || 0,
       hra: parseFloat(formData.hra) || 0,
       da: parseFloat(formData.da) || 0,
@@ -149,8 +138,41 @@ export default function PayslipManagement() {
       tax_deduction: parseFloat(formData.tax_deduction) || 0,
       other_deductions: parseFloat(formData.other_deductions) || 0,
       gross_salary: totals.gross,
-      net_salary: totals.net
-    });
+      net_salary: totals.net,
+      payment_status: formData.payment_status
+    };
+    if (formData.payable_days !== "") {
+      payload.payable_days = parseFloat(formData.payable_days) || 0;
+    }
+
+    setSaving(true);
+    try {
+      if (selectedPayslip) {
+        await updateEntity('Payslip', selectedPayslip.id, payload);
+        toast.success('Payslip updated');
+      } else {
+        // One payslip per employee per month — replace the old one if it exists
+        const existing = await base44.entities.Payslip.filter({
+          employee_email: formData.employee_email,
+          month,
+          year
+        });
+        if (existing.length > 0) {
+          await updateEntity('Payslip', existing[0].id, payload);
+          toast.success(`Existing payslip for ${month} ${year} replaced`);
+        } else {
+          await createEntity('Payslip', payload);
+          toast.success('Payslip generated');
+        }
+      }
+      queryClient.invalidateQueries(['payslips']);
+      setShowCreateDialog(false);
+      setSelectedPayslip(null);
+      resetForm();
+    } catch (error) {
+      toast.error(error?.message || 'Failed to save payslip');
+    }
+    setSaving(false);
   };
 
   const handleEdit = (payslip) => {
@@ -166,6 +188,7 @@ export default function PayslipManagement() {
       pf_deduction: payslip.pf_deduction || "",
       tax_deduction: payslip.tax_deduction || "",
       other_deductions: payslip.other_deductions || "",
+      payable_days: payslip.payable_days ?? "",
       payment_status: payslip.payment_status
     });
     setShowCreateDialog(true);
@@ -553,6 +576,20 @@ export default function PayslipManagement() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label>Payable Days</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="e.g. 26"
+                  value={formData.payable_days}
+                  onChange={(e) => setFormData({ ...formData, payable_days: e.target.value })}
+                />
+                <p className="text-xs text-slate-500">Printed on the payslip PDF. Leave blank to omit.</p>
+              </div>
+            </div>
+
             <div className="bg-green-50 rounded-xl p-4">
               <h4 className="font-semibold text-green-800 mb-3">Earnings</h4>
               <div className="grid grid-cols-2 gap-4">
@@ -655,10 +692,10 @@ export default function PayslipManagement() {
             <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
             <Button 
               onClick={handleCreate}
-              disabled={!formData.employee_email}
+              disabled={!formData.employee_email || saving}
               className="bg-indigo-600 hover:bg-indigo-700"
             >
-              {selectedPayslip ? 'Update' : 'Generate'}
+              {saving ? 'Saving...' : (selectedPayslip ? 'Update' : 'Generate')}
             </Button>
           </DialogFooter>
         </DialogContent>
