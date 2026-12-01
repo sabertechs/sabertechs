@@ -137,7 +137,6 @@ export async function downloadPayslipPdf(payslip) {
     ["Employee ID", emp.employee_id || payslip.employee_id || "-"],
     ["Employee Name", payslip.employee_name || emp.full_name || "-"],
     ["Designation", emp.designation || "-"],
-    ["Department", emp.department || "-"],
     ["Date of Joining", fmtDate(emp.date_of_joining)],
   ];
   details1.forEach(([l, v], i) => {

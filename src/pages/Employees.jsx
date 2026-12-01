@@ -68,7 +68,6 @@ export default function Employees() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [bgvFilter, setBgvFilter] = useState("all");
-  const [departmentFilter, setDepartmentFilter] = useState("all");
   const [designationFilter, setDesignationFilter] = useState("all");
   const [employmentTypeFilter, setEmploymentTypeFilter] = useState("all");
   const [joiningDateFrom, setJoiningDateFrom] = useState("");
@@ -1064,7 +1063,6 @@ export default function Employees() {
                                  emp.phone?.includes(search);
       const matchesStatus = statusFilter === "all" || emp.status === statusFilter;
       const matchesBgv = bgvFilter === "all" || emp.bg_verification_status === bgvFilter;
-      const matchesDept = departmentFilter === "all" || emp.department === departmentFilter;
       const matchesDesignation = designationFilter === "all" || emp.designation === designationFilter;
       const matchesEmploymentType = employmentTypeFilter === "all" || emp.employment_type === employmentTypeFilter;
       
@@ -1076,7 +1074,7 @@ export default function Employees() {
         matchesJoiningDate = matchesJoiningDate && emp.date_of_joining <= joiningDateTo;
       }
       
-      return matchesSearch && matchesStatus && matchesBgv && matchesDept && matchesDesignation && matchesEmploymentType && matchesJoiningDate;
+      return matchesSearch && matchesStatus && matchesBgv && matchesDesignation && matchesEmploymentType && matchesJoiningDate;
     }).sort((a, b) => {
       let aVal = a[sortField] || '';
       let bVal = b[sortField] || '';
@@ -1092,9 +1090,8 @@ export default function Employees() {
         return aVal < bVal ? 1 : -1;
       }
     });
-  }, [employees, search, statusFilter, bgvFilter, departmentFilter, designationFilter, employmentTypeFilter, joiningDateFrom, joiningDateTo, sortField, sortOrder]);
+  }, [employees, search, statusFilter, bgvFilter, designationFilter, employmentTypeFilter, joiningDateFrom, joiningDateTo, sortField, sortOrder]);
 
-  const departments = useMemo(() => [...new Set(employees.map(e => e.department).filter(Boolean))], [employees]);
   const designations = useMemo(() => [...new Set(employees.map(e => e.designation).filter(Boolean))], [employees]);
 
   // Pagination
@@ -1107,7 +1104,7 @@ export default function Employees() {
   // Reset to page 1 when filters change
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter, bgvFilter, departmentFilter, designationFilter, employmentTypeFilter, joiningDateFrom, joiningDateTo]);
+  }, [search, statusFilter, bgvFilter, designationFilter, employmentTypeFilter, joiningDateFrom, joiningDateTo]);
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -1180,7 +1177,6 @@ export default function Employees() {
     setSearch("");
     setStatusFilter("all");
     setBgvFilter("all");
-    setDepartmentFilter("all");
     setDesignationFilter("all");
     setEmploymentTypeFilter("all");
     setJoiningDateFrom("");
@@ -1262,17 +1258,6 @@ export default function Employees() {
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="approved">Approved</SelectItem>
                 <SelectItem value="rejected">Rejected</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
-              <SelectTrigger className="w-full md:w-40">
-                <SelectValue placeholder="Department" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Departments</SelectItem>
-                {departments.map(dept => (
-                  <SelectItem key={dept} value={dept} className="capitalize">{dept}</SelectItem>
-                ))}
               </SelectContent>
             </Select>
             <Select value={employmentTypeFilter} onValueChange={setEmploymentTypeFilter}>
@@ -1417,7 +1402,7 @@ export default function Employees() {
                 </div>
                 <div className="flex-1 min-w-0" onClick={() => { setSelectedEmployee(emp); setShowViewDialog(true); }}>
                   <p className="font-medium text-slate-800 truncate text-sm">{emp.full_name}</p>
-                  <p className="text-xs text-slate-500 truncate">{emp.designation || emp.department || emp.email}</p>
+                  <p className="text-xs text-slate-500 truncate">{emp.designation || emp.email}</p>
                   <div className="flex gap-1.5 mt-1 flex-wrap">
                     <Badge className={`text-xs ${emp.status === 'active' ? 'bg-green-100 text-green-700' : emp.status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-700'}`}>
                       {emp.status}
@@ -1465,7 +1450,6 @@ export default function Employees() {
                   <th className="text-left px-4 py-4 text-sm font-medium text-slate-500 cursor-pointer hover:text-indigo-600" onClick={() => handleSort('full_name')}>
                     <div className="flex items-center gap-1">Employee {sortField === 'full_name' && <ArrowUpDown className="w-3 h-3" />}</div>
                   </th>
-                  <th className="text-left px-4 py-4 text-sm font-medium text-slate-500">Department</th>
                   <th className="text-left px-4 py-4 text-sm font-medium text-slate-500">Designation</th>
                   <th className="text-left px-4 py-4 text-sm font-medium text-slate-500">Type</th>
                   <th className="text-left px-4 py-4 text-sm font-medium text-slate-500">Status</th>
@@ -1493,7 +1477,6 @@ export default function Employees() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-4 capitalize text-slate-600">{emp.department || '-'}</td>
                     <td className="px-4 py-4 text-slate-600">{emp.designation || '-'}</td>
                     <td className="px-4 py-4"><Badge className={emp.employment_type === 'contractual' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}>{emp.employment_type === 'contractual' ? 'Contract' : 'Permanent'}</Badge></td>
                     <td className="px-4 py-4"><Badge className={emp.status === 'active' ? 'bg-green-100 text-green-700' : emp.status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-700'}>{emp.status}</Badge></td>
@@ -1945,7 +1928,7 @@ export default function Employees() {
                 )}
                 <div className="flex-1">
                   <h3 className="text-xl font-bold text-slate-800">{selectedEmployee.full_name}</h3>
-                  <p className="text-slate-500">{selectedEmployee.designation} • {selectedEmployee.department}</p>
+                  <p className="text-slate-500">{selectedEmployee.designation}</p>
                   <div className="flex flex-wrap gap-2 mt-2">
                     <Badge className={selectedEmployee.employment_type === 'contractual' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}>
                       {selectedEmployee.employment_type === 'contractual' ? 'Contractual' : 'Permanent'}
@@ -2064,10 +2047,6 @@ export default function Employees() {
                     <div className="p-4 bg-slate-50 rounded-xl">
                       <p className="text-sm text-slate-500">Employee ID</p>
                       <p className="font-medium">{selectedEmployee.employee_id || selectedEmployee.id}</p>
-                    </div>
-                    <div className="p-4 bg-slate-50 rounded-xl">
-                      <p className="text-sm text-slate-500">Department</p>
-                      <p className="font-medium capitalize">{selectedEmployee.department || '-'}</p>
                     </div>
                     <div className="p-4 bg-slate-50 rounded-xl">
                       <p className="text-sm text-slate-500">Designation</p>
