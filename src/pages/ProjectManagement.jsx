@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { usePermissions } from "@/hooks/usePermissions";
+import { logActivity, diffFields, describeChanges } from "@/lib/activityLog";
 
 export default function ProjectManagement() {
   const queryClient = useQueryClient();
@@ -62,7 +63,17 @@ export default function ProjectManagement() {
     mutationFn: async (data) => {
       const res = await base44.functions.invoke('manageProject', { action: 'create', data });
       if (res.data?.error) throw new Error(res.data.error);
-      return res.data?.project;
+      const project = res.data?.project;
+      logActivity({
+        module: 'projects',
+        action: 'created',
+        entity_type: 'Project',
+        entity_id: project?.id,
+        entity_name: data.name,
+        details: `Created project "${data.name}" (${data.work_mode === 'centre' ? 'Centre' : 'Online'}, status ${data.status})`,
+        source: 'Projects page'
+      });
+      return project;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['projects']);
@@ -76,10 +87,25 @@ export default function ProjectManagement() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }) => {
+    mutationFn: async ({ id, data, before }) => {
       const res = await base44.functions.invoke('manageProject', { action: 'update', id, data });
       if (res.data?.error) throw new Error(res.data.error);
-      return res.data?.project;
+      const project = res.data?.project;
+      const changes = diffFields(before, data, [
+        'name', 'work_mode', 'start_date', 'end_date', 'application_start_date', 'application_end_date',
+        'status', 'priority', 'payout', 'location', 'description', 'supervisor_name', 'total_slots'
+      ]);
+      logActivity({
+        module: 'projects',
+        action: 'updated',
+        entity_type: 'Project',
+        entity_id: id,
+        entity_name: data.name || before?.name,
+        details: `Updated project "${data.name || before?.name}"${changes.length ? ` — ${describeChanges(changes)}` : ''}`,
+        changes,
+        source: 'Projects page'
+      });
+      return project;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['projects']);
@@ -94,9 +120,18 @@ export default function ProjectManagement() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const res = await base44.functions.invoke('manageProject', { action: 'delete', id });
+    mutationFn: async (project) => {
+      const res = await base44.functions.invoke('manageProject', { action: 'delete', id: project.id });
       if (res.data?.error) throw new Error(res.data.error);
+      logActivity({
+        module: 'projects',
+        action: 'deleted',
+        entity_type: 'Project',
+        entity_id: project.id,
+        entity_name: project.name,
+        details: `Deleted project "${project.name}"${project.project_code ? ` (${project.project_code})` : ''}`,
+        source: 'Projects page'
+      });
       return res.data;
     },
     onSuccess: () => {
@@ -232,7 +267,7 @@ export default function ProjectManagement() {
     };
 
     if (editingProject) {
-      updateMutation.mutate({ id: editingProject.id, data });
+      updateMutation.mutate({ id: editingProject.id, data, before: editingProject });
     } else {
       createMutation.mutate(data);
     }
@@ -467,7 +502,7 @@ export default function ProjectManagement() {
                         className="h-8 w-8 p-0 bg-red-500 hover:bg-red-600"
                         onClick={() => {
                           if (confirm('Are you sure you want to delete this project?')) {
-                            deleteMutation.mutate(project.id);
+                            deleteMutation.mutate(project);
                           }
                         }}
                       >

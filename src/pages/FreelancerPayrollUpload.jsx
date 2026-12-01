@@ -10,6 +10,7 @@ import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { parseSpreadsheetDate } from "@/lib/spreadsheetDateUtils";
 import PayrollUploadHistory from "@/components/uploads/PayrollUploadHistory";
+import { logActivity } from "@/lib/activityLog";
 
 function downloadSample() {
   const headers = ['Date (YYYY-MM-DD)', 'Proctor Name', 'Mobile Number', 'Email ID', 'Client Name', 'Drive timing', 'Role', 'Payment'];
@@ -207,6 +208,15 @@ export default function FreelancerPayrollUpload() {
         skipped: rejectedRows,
         errors: insertErrors,
         total_rows: totalRows,
+      });
+
+      logActivity({
+        module: 'payroll',
+        action: 'uploaded',
+        entity_type: 'Freelancer payroll',
+        entity_name: preview.fileName,
+        details: `Freelancer payroll uploaded "${preview.fileName}" — ${inserted} record(s) added, ${rejectedRows} skipped`,
+        source: `Payroll upload: ${preview.fileName}`
       });
 
       if (inserted > 0) {

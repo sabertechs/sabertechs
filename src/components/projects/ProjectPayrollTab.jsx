@@ -10,6 +10,7 @@ import { DollarSign, Download, CheckCircle, Clock, Search, FileSpreadsheet } fro
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { updateEntity, bulkUpdateEntities } from "@/lib/entityMutations";
+import { logActivity } from "@/lib/activityLog";
 
 export default function ProjectPayrollTab({ projectId, project }) {
   const queryClient = useQueryClient();
@@ -86,7 +87,21 @@ export default function ProjectPayrollTab({ projectId, project }) {
   };
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payment_status }) => updateEntity('ProjectApplication', id, { payment_status }),
+    mutationFn: async ({ id, payment_status }) => {
+      const app = applications.find(a => a.id === id);
+      const result = await updateEntity('ProjectApplication', id, { payment_status });
+      logActivity({
+        module: 'payroll',
+        action: 'payment_status',
+        entity_type: 'Project payment',
+        entity_id: id,
+        entity_name: app?.freelancer_name || app?.freelancer_email,
+        details: `Marked payment ${payment_status} for "${app?.freelancer_name || app?.freelancer_email || 'freelancer'}" in project "${project?.name || ''}"`,
+        changes: [{ field: 'payment_status', from: app?.payment_status || 'pending', to: payment_status }],
+        source: 'Project details — Payroll'
+      });
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['projectApplications', projectId]);
       toast.success('Payment status updated');
@@ -103,6 +118,14 @@ export default function ProjectPayrollTab({ projectId, project }) {
 
   const markSelectedPaid = async () => {
     await bulkUpdateEntities('ProjectApplication', selectedIds, { payment_status: 'paid' });
+    logActivity({
+      module: 'payroll',
+      action: 'payment_status',
+      entity_type: 'Project payment',
+      entity_name: `${selectedIds.length} freelancer(s)`,
+      details: `Marked ${selectedIds.length} payment(s) as paid in project "${project?.name || ''}"`,
+      source: 'Project details — Payroll'
+    });
     queryClient.invalidateQueries(['projectApplications', projectId]);
     toast.success(`${selectedIds.length} payment(s) marked as paid`);
     setSelectedIds([]);

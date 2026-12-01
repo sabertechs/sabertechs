@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateEntity } from "@/lib/entityMutations";
+import { logActivity, diffFields, describeChanges } from "@/lib/activityLog";
 import FreelancerDocumentsTab from "./FreelancerDocumentsTab";
 
 const EMPTY = {
@@ -48,6 +49,17 @@ export default function FreelancerEditDialog({ open, onOpenChange, employee, dep
     setSaving(true);
     try {
       await updateEntity("Employee", employee.id, formData);
+      const changes = diffFields(employee, formData, Object.keys(EMPTY));
+      logActivity({
+        module: "freelancers",
+        action: "updated",
+        entity_type: "Freelancer",
+        entity_id: employee.id,
+        entity_name: formData.full_name || employee.full_name,
+        details: `Updated freelancer "${formData.full_name || employee.full_name}"${changes.length ? ` — ${describeChanges(changes)}` : ""}`,
+        changes,
+        source: "Freelancers page — Edit dialog",
+      });
       toast.success("Freelancer details updated");
       onSaved?.();
       onOpenChange(false);

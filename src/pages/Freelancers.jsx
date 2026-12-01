@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { getBgvBlockers } from "@/lib/bgv";
+import { logActivity, diffFields, describeChanges } from "@/lib/activityLog";
 import {
   Search,
   Plus,
@@ -190,7 +191,19 @@ export default function Freelancers() {
   );
 
   const createMutation = useMutation({
-    mutationFn: (data) => createEntity('Employee', data),
+    mutationFn: async (data) => {
+      const created = await createEntity('Employee', data);
+      logActivity({
+        module: 'freelancers',
+        action: 'created',
+        entity_type: 'Freelancer',
+        entity_id: created?.id,
+        entity_name: data.full_name,
+        details: `Added freelancer "${data.full_name}" manually (Employee ID ${data.employee_id || '—'})`,
+        source: 'Manual entry — Freelancers page'
+      });
+      return created;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['freelancers'] });
       setShowAddDialog(false);
@@ -199,7 +212,26 @@ export default function Freelancers() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => updateEntity('Employee', id, data),
+    mutationFn: async ({ id, data }) => {
+      const updated = await updateEntity('Employee', id, data);
+      const before = selectedEmployee || {};
+      const changes = diffFields(before, data, [
+        'full_name', 'email', 'phone', 'father_name', 'date_of_birth', 'gender', 'address', 'locality',
+        'city', 'state', 'pincode', 'designation', 'work_type', 'status', 'date_of_joining',
+        'aadhaar_number', 'pan_number', 'bank_name', 'bank_account_number', 'bank_ifsc'
+      ]);
+      logActivity({
+        module: 'freelancers',
+        action: 'updated',
+        entity_type: 'Freelancer',
+        entity_id: id,
+        entity_name: data.full_name || before.full_name,
+        details: `Updated freelancer "${data.full_name || before.full_name || 'record'}"${changes.length ? ` — ${describeChanges(changes)}` : ''}`,
+        changes,
+        source: 'Freelancers page'
+      });
+      return updated;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['freelancers'] });
       setShowAddDialog(false);
@@ -212,7 +244,20 @@ export default function Freelancers() {
     // Soft-delete: deactivate instead of removing the record so the freelancer's
     // Aadhaar/PAN/documents are preserved and can be restored by editing the
     // status back to active.
-    mutationFn: (id) => updateEntity('Employee', id, { status: 'inactive' }),
+    mutationFn: async (id) => {
+      const result = await updateEntity('Employee', id, { status: 'inactive' });
+      const emp = employees.find(e => e.id === id);
+      logActivity({
+        module: 'freelancers',
+        action: 'deactivated',
+        entity_type: 'Freelancer',
+        entity_id: id,
+        entity_name: emp?.full_name,
+        details: `Deactivated freelancer "${emp?.full_name || 'record'}" — details preserved`,
+        source: 'Freelancers page'
+      });
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['freelancers'] });
       toast.success('Freelancer deactivated — details preserved');
@@ -222,7 +267,20 @@ export default function Freelancers() {
   const permanentDeleteMutation = useMutation({
     // Hard-delete: permanently removes the record and all stored documents.
     // Admin-only — gated in the UI and enforced by the manageRecord backend.
-    mutationFn: (id) => deleteEntity('Employee', id),
+    mutationFn: async (id) => {
+      const emp = permanentDeleteTarget || employees.find(e => e.id === id);
+      const result = await deleteEntity('Employee', id);
+      logActivity({
+        module: 'freelancers',
+        action: 'deleted',
+        entity_type: 'Freelancer',
+        entity_id: id,
+        entity_name: emp?.full_name,
+        details: `Permanently deleted freelancer "${emp?.full_name || 'record'}"${emp?.employee_id ? ` (Employee ID ${emp.employee_id})` : ''}`,
+        source: 'Freelancers page'
+      });
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['freelancers'] });
       setPermanentDeleteTarget(null);

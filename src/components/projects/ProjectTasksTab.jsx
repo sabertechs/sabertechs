@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { format, addDays } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import { createEntity, updateEntity, deleteEntity } from "@/lib/entityMutations";
+import { logActivity, diffFields, describeChanges } from "@/lib/activityLog";
 import GroupTaskCard from "./GroupTaskCard";
 
 export default function ProjectTasksTab({ projectId, project }) {
@@ -117,11 +118,29 @@ export default function ProjectTasksTab({ projectId, project }) {
           group_id: data.group_id,
         });
 
+        logActivity({
+          module: 'projects',
+          action: 'created',
+          entity_type: 'Project task',
+          entity_id: task?.id,
+          entity_name: data.title,
+          details: `Created group task "${data.title}" in project "${project.name}"`,
+          source: 'Project details — Tasks'
+        });
         return task;
       }
 
       // Individual assignment
       const task = await createEntity('ProjectTask', baseTask);
+      logActivity({
+        module: 'projects',
+        action: 'created',
+        entity_type: 'Project task',
+        entity_id: task?.id,
+        entity_name: data.title,
+        details: `Created task "${data.title}" in project "${project.name}"${data.assigned_to ? ` assigned to ${data.assigned_to_name || data.assigned_to}` : ''}`,
+        source: 'Project details — Tasks'
+      });
       return task;
     },
     onSuccess: (result) => {
@@ -137,10 +156,36 @@ export default function ProjectTasksTab({ projectId, project }) {
     mutationFn: async ({ id, data, ids }) => {
       if (ids && ids.length > 1) {
         await Promise.all(ids.map(tid => updateEntity('ProjectTask', tid, data)));
+        logActivity({
+          module: 'projects',
+          action: 'updated',
+          entity_type: 'Project task',
+          entity_id: id,
+          entity_name: data.title,
+          details: `Updated ${ids.length} tasks together in project "${project.name}"`,
+          source: 'Project details — Tasks'
+        });
       } else {
         const oldTask = tasks.find(t => t.id === id);
         const oldAssignee = oldTask?.assigned_to;
         await updateEntity('ProjectTask', id, data);
+        const changes = diffFields(oldTask, data, [
+          'title', 'description', 'task_type', 'due_date', 'priority', 'status',
+          'progress_percentage', 'assigned_to_name', 'is_required'
+        ]);
+        if (oldAssignee && data.assigned_to && oldAssignee !== data.assigned_to) {
+          changes.push({ field: 'assigned_to', from: oldAssignee, to: data.assigned_to });
+        }
+        logActivity({
+          module: 'projects',
+          action: 'updated',
+          entity_type: 'Project task',
+          entity_id: id,
+          entity_name: data.title || oldTask?.title,
+          details: `Updated task "${data.title || oldTask?.title}" in project "${project.name}"${changes.length ? ` — ${describeChanges(changes)}` : ''}`,
+          changes,
+          source: 'Project details — Tasks'
+        });
         // If the individual assignee changed, remove the previous assignee's
         // submissions so the task fully moves to the new assignee and the old
         // assignee no longer sees any trace of it.
@@ -165,7 +210,20 @@ export default function ProjectTasksTab({ projectId, project }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteEntity('ProjectTask', id),
+    mutationFn: async (id) => {
+      const task = tasks.find(t => t.id === id);
+      const result = await deleteEntity('ProjectTask', id);
+      logActivity({
+        module: 'projects',
+        action: 'deleted',
+        entity_type: 'Project task',
+        entity_id: id,
+        entity_name: task?.title,
+        details: `Deleted task "${task?.title || 'task'}" from project "${project.name}"`,
+        source: 'Project details — Tasks'
+      });
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['projectTasks']);
       toast.success('Task deleted');
@@ -175,6 +233,15 @@ export default function ProjectTasksTab({ projectId, project }) {
   const deleteGroupMutation = useMutation({
     mutationFn: async (ids) => {
       await Promise.all(ids.map(id => deleteEntity('ProjectTask', id)));
+      logActivity({
+        module: 'projects',
+        action: 'deleted',
+        entity_type: 'Project task',
+        entity_id: ids[0],
+        entity_name: `${ids.length} tasks`,
+        details: `Deleted group task (${ids.length} member tasks) from project "${project.name}"`,
+        source: 'Project details — Tasks'
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['projectTasks']);

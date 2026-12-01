@@ -1,0 +1,118 @@
+{
+  "name": "ActivityLog",
+  "type": "object",
+  "properties": {
+    "module": {
+      "type": "string",
+      "enum": [
+        "projects",
+        "freelancers",
+        "payroll"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ],
+      "description": "Area the activity belongs to"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "created",
+        "updated",
+        "deleted",
+        "deactivated",
+        "uploaded",
+        "assigned",
+        "accepted",
+        "rejected",
+        "payment_status",
+        "status_changed"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "red",
+        "gray",
+        "purple",
+        "yellow",
+        "green",
+        "red",
+        "blue",
+        "blue"
+      ],
+      "description": "What was done"
+    },
+    "entity_type": {
+      "type": "string",
+      "description": "Record type affected, e.g. Project, ProjectTask, Freelancer"
+    },
+    "entity_id": {
+      "type": "string",
+      "description": "Id of the affected record"
+    },
+    "entity_name": {
+      "type": "string",
+      "description": "Readable name of the affected record"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "Id of the user who performed the action"
+    },
+    "actor_email": {
+      "type": "string",
+      "format": "email",
+      "description": "Email of the user who performed the action"
+    },
+    "actor_name": {
+      "type": "string",
+      "description": "Name of the user who performed the action"
+    },
+    "details": {
+      "type": "string",
+      "description": "Readable summary of the activity"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Field level before/after values"
+    },
+    "source": {
+      "type": "string",
+      "description": "Where the action came from, e.g. manual entry, CSV upload, project page"
+    }
+  },
+  "required": [
+    "module",
+    "action",
+    "details"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    }
+  }
+}

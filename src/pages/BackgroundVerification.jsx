@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { updateEntity, bulkUpdateEntities } from "@/lib/entityMutations";
 import { getBgvBlockers } from "@/lib/bgv";
+import { logActivity } from "@/lib/activityLog";
 
 export default function BackgroundVerification() {
   const queryClient = useQueryClient();
@@ -79,6 +80,20 @@ export default function BackgroundVerification() {
         bg_verification_status: 'approved',
         status: 'active'
       });
+
+      const approvedEmp = employees.find(e => e.id === id);
+      if (approvedEmp?.employment_type === 'contractual') {
+        logActivity({
+          module: 'freelancers',
+          action: 'accepted',
+          entity_type: 'Freelancer',
+          entity_id: id,
+          entity_name: approvedEmp.full_name,
+          details: `Background verification approved for freelancer "${approvedEmp.full_name}"`,
+          changes: [{ field: 'bg_verification_status', from: 'pending', to: 'approved' }],
+          source: 'BG Verification page'
+        });
+      }
       
       if (total > 1) {
         setBulkProgress({ current: i + 1, total, action: 'Approving' });
@@ -101,6 +116,20 @@ export default function BackgroundVerification() {
     for (let i = 0; i < employeeIds.length; i++) {
       const id = employeeIds[i];
       await updateEntity('Employee', id, { bg_verification_status: 'rejected' });
+
+      const rejectedEmp = employees.find(e => e.id === id);
+      if (rejectedEmp?.employment_type === 'contractual') {
+        logActivity({
+          module: 'freelancers',
+          action: 'rejected',
+          entity_type: 'Freelancer',
+          entity_id: id,
+          entity_name: rejectedEmp.full_name,
+          details: `Background verification rejected for freelancer "${rejectedEmp.full_name}"`,
+          changes: [{ field: 'bg_verification_status', from: 'pending', to: 'rejected' }],
+          source: 'BG Verification page'
+        });
+      }
       
       if (total > 1) {
         setBulkProgress({ current: i + 1, total, action: 'Rejecting' });

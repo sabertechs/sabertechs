@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { updateEntity } from "@/lib/entityMutations";
 import { fetchAllRecords } from "@/lib/paginatedFetch";
+import { logActivity } from "@/lib/activityLog";
 
 export default function ProjectApplicationsTab({ projectId, applications, status }) {
   const queryClient = useQueryClient();
@@ -33,10 +34,20 @@ export default function ProjectApplicationsTab({ projectId, applications, status
   // filled_slots stays at 0 forever and assigned-freelancer counts are wrong.
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status, projectId: pid }) => {
+      const app = applications.find(a => a.id === id);
       await updateEntity('ProjectApplication', id, { status });
       const allApps = await fetchAllRecords(base44.entities.ProjectApplication, { project_id: pid });
       const acceptedCount = allApps.filter(a => a.status === 'accepted').length;
       await updateEntity('Project', pid, { filled_slots: acceptedCount });
+      logActivity({
+        module: 'projects',
+        action: status === 'accepted' ? 'accepted' : 'rejected',
+        entity_type: 'Project application',
+        entity_id: id,
+        entity_name: app?.freelancer_name || app?.freelancer_email,
+        details: `${status === 'accepted' ? 'Accepted' : 'Rejected'} freelancer "${app?.freelancer_name || app?.freelancer_email || 'applicant'}" for project "${app?.project_name || ''}"`,
+        source: 'Project details — Applications'
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['projectApplications']);

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { createEntity, updateEntity, deleteEntity } from "@/lib/entityMutations";
+import { logActivity } from "@/lib/activityLog";
 
 export default function ProjectGroupsTab({ projectId, project }) {
   const queryClient = useQueryClient();
@@ -30,7 +31,19 @@ export default function ProjectGroupsTab({ projectId, project }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => createEntity('ProjectGroup', data),
+    mutationFn: async (data) => {
+      const group = await createEntity('ProjectGroup', data);
+      logActivity({
+        module: 'projects',
+        action: 'created',
+        entity_type: 'Project group',
+        entity_id: group?.id,
+        entity_name: data.group_name,
+        details: `Created group "${data.group_name}" in project "${project?.name || ''}"`,
+        source: 'Project details — Groups'
+      });
+      return group;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['projectGroups']);
       setShowDialog(false);
@@ -40,7 +53,20 @@ export default function ProjectGroupsTab({ projectId, project }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => deleteEntity('ProjectGroup', id),
+    mutationFn: async (id) => {
+      const group = groups.find(g => g.id === id);
+      const result = await deleteEntity('ProjectGroup', id);
+      logActivity({
+        module: 'projects',
+        action: 'deleted',
+        entity_type: 'Project group',
+        entity_id: id,
+        entity_name: group?.group_name,
+        details: `Deleted group "${group?.group_name || 'group'}" from project "${project?.name || ''}"`,
+        source: 'Project details — Groups'
+      });
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['projectGroups']);
       toast.success('Group deleted');
@@ -48,7 +74,21 @@ export default function ProjectGroupsTab({ projectId, project }) {
   });
 
   const updateMembersMutation = useMutation({
-    mutationFn: ({ id, members }) => updateEntity('ProjectGroup', id, { members }),
+    mutationFn: async ({ id, members }) => {
+      const group = groups.find(g => g.id === id);
+      const result = await updateEntity('ProjectGroup', id, { members });
+      logActivity({
+        module: 'projects',
+        action: 'updated',
+        entity_type: 'Project group',
+        entity_id: id,
+        entity_name: group?.group_name,
+        details: `Updated members of group "${group?.group_name || 'group'}" in project "${project?.name || ''}" — now ${members.length} member(s)`,
+        changes: [{ field: 'members', from: `${group?.members?.length ?? 0} member(s)`, to: `${members.length} member(s)` }],
+        source: 'Project details — Groups'
+      });
+      return result;
+    },
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries(['projectGroups']);
       // Refresh managing group state

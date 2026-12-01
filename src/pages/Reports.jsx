@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Users, Clock, Briefcase, DollarSign, BarChart2 } from "lucide-react";
+import { FileText, Users, Clock, Briefcase, DollarSign, BarChart2, History } from "lucide-react";
 import AttendanceReport from "@/components/reports/AttendanceReport";
 import FreelancerReport from "@/components/reports/FreelancerReport";
 import ProjectReport from "@/components/reports/ProjectReport";
 import PayrollReport from "@/components/reports/PayrollReport";
 import EmployeeReport from "@/components/reports/EmployeeReport";
+import ActivityLogReport from "@/components/reports/ActivityLogReport";
 
 const REPORT_TYPES = [
   {
@@ -49,6 +50,14 @@ const REPORT_TYPES = [
     color: "text-amber-600",
     bg: "bg-amber-50",
   },
+  {
+    id: "activity",
+    label: "Activity Log",
+    description: "Who created, edited or deleted projects and freelancers, with field-level changes",
+    icon: History,
+    color: "text-slate-700",
+    bg: "bg-slate-100",
+  },
 ];
 
 export default function Reports() {
@@ -61,6 +70,7 @@ export default function Reports() {
       case "freelancer": return <FreelancerReport onBack={() => setActiveReport(null)} />;
       case "project": return <ProjectReport onBack={() => setActiveReport(null)} />;
       case "payroll": return <PayrollReport onBack={() => setActiveReport(null)} />;
+      case "activity": return <ActivityLogReport onBack={() => setActiveReport(null)} />;
       default: return null;
     }
   };

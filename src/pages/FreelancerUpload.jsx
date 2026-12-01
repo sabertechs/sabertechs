@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { parseSpreadsheetDate } from "@/lib/spreadsheetDateUtils";
 import { createEntity, updateEntity } from "@/lib/entityMutations";
+import { logActivity } from "@/lib/activityLog";
 import UploadHistoryList from "@/components/uploads/UploadHistoryList";
 
 export default function FreelancerUpload() {
@@ -446,6 +447,14 @@ export default function FreelancerUpload() {
     setUploadResult(finalResult);
     setUploading(false);
     e.target.value = '';
+    await logActivity({
+      module: 'freelancers',
+      action: 'uploaded',
+      entity_type: 'Freelancer',
+      entity_name: file.name,
+      details: `Bulk upload "${file.name}" — ${successCount} added, ${updatedCount} updated, ${failedCount} failed, ${skippedCount} skipped`,
+      source: `CSV upload: ${file.name}`
+    });
     await logUploadHistory(file.name, finalResult, uploadedFileUri);
   };
 
