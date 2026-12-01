@@ -56,6 +56,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SendWhatsAppDialog from "@/components/whatsapp/SendWhatsAppDialog";
+import FreelancerEditDialog from "@/components/freelancers/FreelancerEditDialog";
+import { getEffectivePermissions, resolveCan } from "@/lib/permissions";
 import { createEntity, updateEntity, deleteEntity, bulkUpdateEntities, bulkDeleteEntities } from "@/lib/entityMutations";
 
 export default function Freelancers() {
@@ -70,6 +72,7 @@ export default function Freelancers() {
   const [sortField, setSortField] = useState("created_date");
   const [sortOrder, setSortOrder] = useState("desc");
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showBulkActionDialog, setShowBulkActionDialog] = useState(false);
   const [bulkStatus, setBulkStatus] = useState("");
@@ -177,6 +180,14 @@ export default function Freelancers() {
     [designationPermissions]
   );
 
+  // Editing freelancer details (including personal info and documents) requires
+  // 'freelancers.manage' — Team Lead, Assistant Manager, Senior Manager and Admin
+  // hold it via Designation Access.
+  const canEdit = useMemo(
+    () => isAdmin || resolveCan(getEffectivePermissions(currentUser, designationPermissions), 'freelancers.manage'),
+    [isAdmin, currentUser, designationPermissions]
+  );
+
   const createMutation = useMutation({
     mutationFn: (data) => createEntity('Employee', data),
     onSuccess: () => {
@@ -236,26 +247,7 @@ export default function Freelancers() {
   const handleEdit = (employee) => {
     setShowViewDialog(false);
     setSelectedEmployee(employee);
-    // Normalize stored department/designation to match settings names (case-insensitive)
-    // so the Select dropdown displays the current value correctly.
-    const normalizeToSetting = (val, settings) => {
-      if (!val) return "";
-      const match = settings.find(s => (typeof s === 'string' ? s : s.name)?.toLowerCase() === val.toLowerCase());
-      return match ? (typeof match === 'string' ? match : match.name) : val;
-    };
-    setFormData({
-      full_name: employee.full_name || "",
-      father_name: employee.father_name || "",
-      email: employee.email || "",
-      phone: employee.phone || "",
-      department: normalizeToSetting(employee.department, departmentOptions),
-      designation: normalizeToSetting(employee.designation, permissionDesignations),
-      employment_type: employee.employment_type || "contractual",
-      date_of_joining: employee.date_of_joining || format(new Date(), 'yyyy-MM-dd'),
-      work_type: employee.work_type || "both",
-      status: employee.status || "active"
-    });
-    setShowAddDialog(true);
+    setShowEditDialog(true);
   };
 
   const handleSubmit = async () => {
@@ -1274,9 +1266,11 @@ export default function Freelancers() {
                           <DropdownMenuItem onClick={() => { setSelectedEmployee(emp); setShowViewDialog(true); }}>
                             <Eye className="w-4 h-4 mr-2" /> View Details
                           </DropdownMenuItem>
+                          {canEdit && (
                           <DropdownMenuItem onClick={() => handleEdit(emp)}>
                             <Edit className="w-4 h-4 mr-2" /> Edit
                           </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem onClick={() => { setWhatsAppEmployee(emp); setShowWhatsAppDialog(true); }}>
                             <MessageCircle className="w-4 h-4 mr-2 text-green-600" /> Send WhatsApp
                           </DropdownMenuItem>
@@ -1570,9 +1564,11 @@ export default function Freelancers() {
                       </Badge>
                     </div>
                   </div>
+                  {canEdit && (
                   <Button size="sm" variant="outline" onClick={() => handleEdit(selectedEmployee)}>
                     <Edit className="w-4 h-4 mr-1" /> Edit
                   </Button>
+                  )}
                   <Button size="sm" variant="outline" onClick={() => downloadAllDocsAsZip(selectedEmployee)} disabled={generatingPdf[`${selectedEmployee.id}-zip`]} className="bg-purple-50 border-purple-300 text-purple-700">
                     {generatingPdf[`${selectedEmployee.id}-zip`] ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Archive className="w-4 h-4 mr-1" />}
                     Download All
@@ -1794,6 +1790,16 @@ export default function Freelancers() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Full Edit Dialog — basic, personal, address, banking and documents */}
+      <FreelancerEditDialog
+        open={showEditDialog}
+        onOpenChange={setShowEditDialog}
+        employee={selectedEmployee}
+        departmentOptions={departmentOptions}
+        designations={permissionDesignations}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ['freelancers'] })}
+      />
 
       {/* WhatsApp Dialog */}
       <SendWhatsAppDialog 
