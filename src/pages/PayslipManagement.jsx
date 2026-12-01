@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { Plus, Search, Download, Edit, Trash2, FileText, Zap, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
-import { jsPDF } from "jspdf";
+import { downloadPayslipPdf } from "@/lib/payslipPdf";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -240,137 +240,7 @@ export default function PayslipManagement() {
     toast.success('Payroll data downloaded');
   };
 
-  const downloadPayslipPDF = async (payslip) => {
-    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    const monthName = monthNames[parseInt(payslip.month, 10) - 1] || payslip.month;
-    const { employee_name, employee_email, employee_id, year,
-      basic_salary = 0, hra = 0, da = 0, other_allowances = 0,
-      gross_salary = 0, pf_deduction = 0, tax_deduction = 0, other_deductions = 0,
-      net_salary = 0 } = payslip;
-    const totalDeductions = pf_deduction + tax_deduction + other_deductions;
-
-    // Load company logo as base64
-    const logoUrl = 'https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6925679300b99789588899b7/ab1b508e1_image002.jpg';
-    let logoBase64 = null;
-    try {
-      const res = await fetch(logoUrl);
-      const buf = await res.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
-      logoBase64 = 'data:image/jpeg;base64,' + btoa(bin);
-    } catch (_) {}
-
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const pageW = 210;
-    const margin = 15;
-    const rightX = pageW - margin;
-    const rowH = 10;
-    let y = 0;
-
-    // ── 1. LOGO (full width header image) ──
-    if (logoBase64) {
-      doc.addImage(logoBase64, 'JPEG', 0, 0, pageW, 30);
-      y = 32;
-    } else {
-      doc.setFillColor(63, 81, 181);
-      doc.rect(0, 0, pageW, 22, 'F');
-      doc.setTextColor(255,255,255); doc.setFontSize(14); doc.setFont('helvetica','bold');
-      doc.text('SaberTechs', pageW/2, 14, {align:'center'});
-      y = 26;
-    }
-
-    // ── 2. TITLE SECTION (white background, centered) ──
-    doc.setFillColor(79, 70, 229);
-    doc.rect(0, y, pageW, 22, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(20); doc.setFont('helvetica', 'bold');
-    doc.text('SALARY SLIP', pageW / 2, y + 10, { align: 'center' });
-    doc.setFontSize(10); doc.setFont('helvetica', 'normal');
-    doc.text(`${monthName} ${year}`, pageW / 2, y + 17, { align: 'center' });
-    doc.setFontSize(9);
-    doc.text('SaberTechs', pageW / 2, y + 21, { align: 'center' });
-    y += 28;
-
-    // ── 3. EMPLOYEE DETAILS BOX ──
-    const empBoxH = 32;
-    doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.3);
-    doc.setFillColor(252, 252, 253);
-    doc.roundedRect(margin, y, pageW - margin * 2, empBoxH, 2, 2, 'FD');
-    doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.setTextColor(30,30,30);
-    doc.text('Employee Details', margin + 5, y + 8);
-    doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(50,50,50);
-    const midX = pageW / 2;
-    doc.text(`Name: ${employee_name || '-'}`, margin + 5, y + 17);
-    doc.text(`Email: ${employee_email || '-'}`, margin + 5, y + 25);
-    doc.text(`Employee ID: ${employee_id || '-'}`, midX + 5, y + 17);
-    doc.text(`Pay Period: ${monthName} ${year}`, midX + 5, y + 25);
-    y += empBoxH + 8;
-
-    const fmtAmt = (n) => `Rs. ${Number(n).toLocaleString('en-IN')}`;
-    const amtX = rightX - 3; // safe right edge for text
-
-    // ── Helper: draw a table section ──
-    const drawTableHeader = (label, r, g, b) => {
-      doc.setFillColor(r, g, b);
-      doc.rect(margin, y, pageW - margin * 2, rowH, 'F');
-      doc.setTextColor(255, 255, 255); doc.setFontSize(10); doc.setFont('helvetica', 'bold');
-      doc.text(label, margin + 5, y + 6.8);
-      doc.text('Amount (Rs.)', amtX, y + 6.8, { align: 'right' });
-      y += rowH;
-    };
-    const drawRow = (label, amount, bgR, bgG, bgB) => {
-      doc.setFillColor(bgR, bgG, bgB);
-      doc.rect(margin, y, pageW - margin * 2, rowH, 'F');
-      doc.setDrawColor(220, 220, 220); doc.setLineWidth(0.2);
-      doc.line(margin, y + rowH, amtX + 3, y + rowH);
-      doc.setTextColor(40, 40, 40); doc.setFontSize(9.5); doc.setFont('helvetica', 'normal');
-      doc.text(label, margin + 5, y + 6.8);
-      doc.text(fmtAmt(amount), amtX, y + 6.8, { align: 'right' });
-      y += rowH;
-    };
-    const drawSubtotalRow = (label, amount, r, g, b, tr, tg, tb) => {
-      doc.setFillColor(r, g, b);
-      doc.rect(margin, y, pageW - margin * 2, rowH + 2, 'F');
-      doc.setTextColor(tr, tg, tb); doc.setFontSize(10); doc.setFont('helvetica', 'bold');
-      doc.text(label, margin + 5, y + 7.5);
-      doc.text(fmtAmt(amount), amtX, y + 7.5, { align: 'right' });
-      y += rowH + 2;
-    };
-
-    // ── 4. EARNINGS TABLE ──
-    drawTableHeader('EARNINGS', 79, 70, 229);
-    drawRow('Basic Salary', basic_salary, 255, 255, 255);
-    drawRow('House Rent Allowance (HRA)', hra, 249, 249, 255);
-    drawRow('Dearness Allowance (DA)', da, 255, 255, 255);
-    drawRow('Other Allowances', other_allowances, 249, 249, 255);
-    y += 2;
-    drawSubtotalRow('Gross Salary', gross_salary, 232, 234, 255, 55, 48, 163);
-    y += 8;
-
-    // ── 5. DEDUCTIONS TABLE ──
-    drawTableHeader('DEDUCTIONS', 220, 38, 38);
-    drawRow('Provident Fund (PF)', pf_deduction, 255, 255, 255);
-    drawRow('Tax Deduction (TDS + PT)', tax_deduction, 255, 249, 249);
-    drawRow('ESI / Other Deductions', other_deductions, 255, 255, 255);
-    y += 2;
-    drawSubtotalRow('Total Deductions', totalDeductions, 255, 235, 235, 153, 27, 27);
-    y += 8;
-
-    // ── 6. NET PAY BAR ──
-    const netH = 14;
-    doc.setFillColor(34, 139, 34);
-    doc.rect(margin, y, pageW - margin * 2, netH, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFontSize(13); doc.setFont('helvetica', 'bold');
-    doc.text('NET PAY', margin + 6, y + 9.5);
-    doc.text(fmtAmt(net_salary), amtX, y + 9.5, { align: 'right' });
-    y += netH + 12;
-
-    // ── 7. FOOTER ──
-    doc.setFontSize(8); doc.setTextColor(130, 130, 130); doc.setFont('helvetica', 'italic');
-    doc.text('This is a system-generated payslip and does not require a signature.', pageW / 2, y, { align: 'center' });
-
-    doc.save(`Payslip_${employee_name?.replace(/\s+/g, '_')}_${monthName}_${year}.pdf`);
-  };
+  const downloadPayslipPDF = (payslip) => downloadPayslipPdf(payslip);
 
   const filteredPayslips = payslips.filter(p => {
     const matchesSearch = p.employee_name?.toLowerCase().includes(search.toLowerCase()) ||

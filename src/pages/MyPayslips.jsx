@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Download, FileText, Search, Filter } from "lucide-react";
+import { downloadPayslipPdf } from "@/lib/payslipPdf";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -119,13 +120,9 @@ export default function MyPayslips() {
                   <span className="font-bold text-indigo-600">₹{payslip.net_salary?.toLocaleString()}</span>
                 </div>
               </div>
-              {payslip.payslip_url && (
-                <a href={payslip.payslip_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
-                  <Button className="w-full mt-4" variant="outline">
-                    <Download className="w-4 h-4 mr-2" /> Download
-                  </Button>
-                </a>
-              )}
+              <Button className="w-full mt-4" variant="outline" onClick={(e) => { e.stopPropagation(); downloadPayslipPdf(payslip); }}>
+                <Download className="w-4 h-4 mr-2" /> Download
+              </Button>
             </CardContent>
           </Card>
         ))}
@@ -204,13 +201,9 @@ export default function MyPayslips() {
                 </div>
               </div>
 
-              {selectedPayslip.payslip_url && (
-                <a href={selectedPayslip.payslip_url} target="_blank" rel="noopener noreferrer">
-                  <Button className="w-full bg-indigo-600 hover:bg-indigo-700">
-                    <Download className="w-4 h-4 mr-2" /> Download Payslip
-                  </Button>
-                </a>
-              )}
+              <Button className="w-full bg-indigo-600 hover:bg-indigo-700" onClick={() => downloadPayslipPdf(selectedPayslip)}>
+                <Download className="w-4 h-4 mr-2" /> Download Payslip
+              </Button>
             </div>
           )}
         </DialogContent>
