@@ -830,6 +830,7 @@ export default function APIModule() {
                           <div><Label className="text-xs text-slate-500">PAN Number</Label><p className="font-mono font-medium">{d.pan_number}</p></div>
                           <div><Label className="text-xs text-slate-500">Category</Label><p className="capitalize">{d.category}</p></div>
                           <div className="col-span-2"><Label className="text-xs text-slate-500">Full Name</Label><p className="font-semibold text-lg">{d.full_name}</p></div>
+                          {d.father_name && <div className="col-span-2"><Label className="text-xs text-slate-500">Father's Name</Label><p className="font-medium">{d.father_name}</p></div>}
                           {d.dob && <div><Label className="text-xs text-slate-500">Date of Birth</Label><p>{d.dob}</p></div>}
                           {d.gender && <div><Label className="text-xs text-slate-500">Gender</Label><p className="capitalize">{d.gender === 'M' ? 'Male' : d.gender === 'F' ? 'Female' : d.gender}</p></div>}
                         </div>
