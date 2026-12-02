@@ -38,6 +38,7 @@ import {
 import { Search, Plus, Eye, CheckCircle, XCircle, Clock, TestTube, Settings, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { createEntity, updateEntity } from "@/lib/entityMutations";
+import PanFatherNameDialog from "@/components/api/PanFatherNameDialog";
 
 export default function APIModule() {
   const queryClient = useQueryClient();
@@ -312,6 +313,7 @@ export default function APIModule() {
             <TestTube className="w-4 h-4 mr-2" />
             Test PAN Plus V2
           </Button>
+          <PanFatherNameDialog />
           <Button onClick={() => setShowAddDialog(true)} className="bg-indigo-600 hover:bg-indigo-700">
             <Plus className="w-4 h-4 mr-2" />
             New Request

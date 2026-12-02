@@ -2,7 +2,6 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
 import { can } from '../../shared/permissions.ts';
 
 const DEEPVUE_PAN_PLUS_V2_URL = 'https://production.deepvue.tech/v2/verification/pan-plus';
-const DEEPVUE_PAN_TO_FATHERNAME_URL = 'https://production.deepvue.tech/v1/verification/pan-to-fathername';
 
 Deno.serve(async (req) => {
   try {
@@ -63,30 +62,6 @@ Deno.serve(async (req) => {
 
     const d = result.data || {};
 
-    // Supplementary lookup: PAN -> Father Name. Never blocks the main verification.
-    let fatherName = d.father_name || null;
-    let fatherNameRaw = null;
-    try {
-      const fatherParams = new URLSearchParams({ pan_number });
-      const fatherResponse = await fetch(`${DEEPVUE_PAN_TO_FATHERNAME_URL}?${fatherParams.toString()}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Deepvue-Origin': 'sabertechs',
-          'Authorization': `Bearer ${accessToken}`,
-          'x-api-key': clientSecret
-        }
-      });
-      fatherNameRaw = await fatherResponse.json();
-      if (fatherResponse.ok && fatherNameRaw?.data?.father_name) {
-        fatherName = fatherNameRaw.data.father_name;
-      } else {
-        console.warn('PAN to Father Name lookup returned no data:', fatherNameRaw);
-      }
-    } catch (fatherError) {
-      console.warn('PAN to Father Name lookup failed:', fatherError.message);
-    }
-
     // Address may arrive as an object (line_1, city, ...) or a plain string.
     const rawAddress = d.address || null;
     const address = typeof rawAddress === 'string' ? { full: rawAddress } : rawAddress;
@@ -98,7 +73,7 @@ Deno.serve(async (req) => {
       data: {
         pan_number: d.pan_number,
         full_name: d.full_name,
-        father_name: fatherName,
+        father_name: d.father_name || null,
         full_name_split: d.full_name_split,
         masked_aadhaar: d.masked_aadhaar,
         dob: d.dob,
@@ -109,8 +84,7 @@ Deno.serve(async (req) => {
         category: d.category,
         address,
       },
-      raw: result,
-      father_name_raw: fatherNameRaw
+      raw: result
     });
 
   } catch (error) {
