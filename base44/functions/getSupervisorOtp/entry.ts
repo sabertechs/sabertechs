@@ -14,6 +14,8 @@ export default async function (req) {
     }
 
     const body = await req.json().catch(() => ({}));
+    const limit = body.limit || 5;
+
     const supervisor = await resolveSupervisor(base44, user);
     const privileged =
       Boolean(supervisor) || user?.role === 'admin' || (await can(base44, user, 'system.settings'));
@@ -22,36 +24,45 @@ export default async function (req) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    let accessToken = null;
-    let source = null;
+    const sources = [
+      {
+        name: 'shared',
+        getToken: async () => (await base44.asServiceRole.connectors.getConnection('gmail')).accessToken,
+      },
+      {
+        name: 'account',
+        getToken: async () =>
+          (await base44.asServiceRole.connectors.getCurrentAppUserConnection(METTL_CONNECTOR_ID)).accessToken,
+      },
+    ];
 
-    try {
-      const shared = await base44.asServiceRole.connectors.getConnection('gmail');
-      accessToken = shared.accessToken;
-      source = 'shared';
-    } catch {
+    let lastStatus = null;
+
+    for (const source of sources) {
+      let accessToken;
       try {
-        const own = await base44.asServiceRole.connectors.getCurrentAppUserConnection(METTL_CONNECTOR_ID);
-        accessToken = own.accessToken;
-        source = 'account';
+        accessToken = await source.getToken();
       } catch {
-        return Response.json({ available: false, reason: 'not_connected' });
+        continue;
       }
+
+      const result = await readOtpMessages(accessToken, { limit });
+      if (result.ok) {
+        return Response.json({
+          available: true,
+          source: source.name,
+          checked_at: new Date().toISOString(),
+          otp_found: result.messages.some((m) => m.otp),
+          messages: result.messages,
+        });
+      }
+      lastStatus = result.status;
     }
 
-    const result = await readOtpMessages(accessToken, { limit: body.limit || 5 });
-
-    if (!result.ok) {
-      return Response.json({ available: false, reason: 'read_failed', status: result.status });
+    if (lastStatus) {
+      return Response.json({ available: false, reason: 'read_failed', status: lastStatus });
     }
-
-    return Response.json({
-      available: true,
-      source,
-      checked_at: new Date().toISOString(),
-      otp_found: result.messages.some((m) => m.otp),
-      messages: result.messages,
-    });
+    return Response.json({ available: false, reason: 'not_connected' });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
