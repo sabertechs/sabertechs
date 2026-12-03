@@ -24,7 +24,7 @@ const OTP_SEARCH_EXPIRY = "2026-12-22";
 
 const istDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
-export default function SupervisorOtpPanel({ date }) {
+export default function SupervisorOtpPanel({ date, searchOnly = false }) {
   const searchEnabled = istDate() < OTP_SEARCH_EXPIRY;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -53,8 +53,14 @@ export default function SupervisorOtpPanel({ date }) {
   useEffect(() => {
     setTerm("");
     setActiveSearch("");
+    // Search-only mode shows nothing until a login ID is searched.
+    if (searchOnly) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
     load("");
-  }, [load]);
+  }, [load, searchOnly]);
 
   const runSearch = (value) => {
     const query = value.trim();
@@ -83,7 +89,7 @@ export default function SupervisorOtpPanel({ date }) {
             size="sm"
             variant="ghost"
             className="h-8 px-2 text-slate-500"
-            disabled={loading}
+            disabled={loading || (searchOnly && !activeSearch)}
             onClick={() => load(activeSearch)}
             title="Refresh"
           >
@@ -133,6 +139,10 @@ export default function SupervisorOtpPanel({ date }) {
           <p className="text-sm text-slate-500 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" /> Reading the OTP mailbox...
           </p>
+        )}
+
+        {!loading && !data && (
+          <p className="text-sm text-slate-500">Search a project login ID above to see its OTP.</p>
         )}
 
         {data && !data.available && (

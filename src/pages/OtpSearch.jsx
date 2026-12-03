@@ -27,7 +27,7 @@ export default function OtpSearch() {
         </div>
       </div>
 
-      <SupervisorOtpPanel date={date} />
+      <SupervisorOtpPanel date={date} searchOnly />
     </div>
   );
 }
