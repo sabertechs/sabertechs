@@ -9,6 +9,34 @@ import {
   buildAlignmentPreview,
 } from "@/lib/alignmentTemplate";
 
+const IMPORT_BATCH = 150;
+
+const RESULT_ENTITIES = [
+  "AlignmentFreelancer",
+  "WorkSlot",
+  "SlotSupervisor",
+  "SlotAvailability",
+  "SlotAssignment",
+  "SlotAttendance",
+  "FreelancerLoginMapping",
+];
+
+const emptyResult = () =>
+  RESULT_ENTITIES.reduce((acc, name) => {
+    acc[name] = { created: 0, skipped: 0, updated: 0 };
+    return acc;
+  }, {});
+
+const mergeResult = (target, incoming) => {
+  RESULT_ENTITIES.forEach((name) => {
+    const add = incoming?.[name];
+    if (!add) return;
+    target[name].created += add.created || 0;
+    target[name].skipped += add.skipped || 0;
+    target[name].updated += add.updated || 0;
+  });
+};
+
 export default function AlignmentImportPanel({ onImported }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -48,24 +76,33 @@ export default function AlignmentImportPanel({ onImported }) {
     if (!preview) return;
     setBusy(true);
     try {
-      // The whole import is saved server-side under management authorisation so
-      // that Admin, HR Head, Senior Manager and Assistant Manager can all import.
-      const res = await base44.functions.invoke("importAlignmentData", {
-        freelancers: preview.freelancers,
-        slots: preview.slots,
-        supervisors: preview.supervisors,
-        availability: preview.availability,
-        assignments: preview.assignments,
-        attendance: preview.attendance,
-        mappings: preview.mappings,
-      });
+      // Saved server-side under management authorisation, in small batches so a
+      // large workbook never produces an oversized request.
+      const result = emptyResult();
+      const batches = [
+        ["freelancers", preview.freelancers],
+        ["slots", preview.slots],
+        ["supervisors", preview.supervisors],
+        ["availability", preview.availability],
+        ["assignments", preview.assignments],
+        ["attendance", preview.attendance],
+        ["mappings", preview.mappings],
+      ];
 
-      if (res.data?.error) {
-        setFileError(res.data.error);
-        return;
+      for (const [key, records] of batches) {
+        for (let i = 0; i < records.length; i += IMPORT_BATCH) {
+          const res = await base44.functions.invoke("importAlignmentData", {
+            [key]: records.slice(i, i + IMPORT_BATCH),
+          });
+          if (res.data?.error) {
+            setFileError(res.data.error);
+            return;
+          }
+          mergeResult(result, res.data);
+        }
       }
 
-      setSummary({ result: res.data, errors: preview.errors, warnings: preview.warnings });
+      setSummary({ result, errors: preview.errors, warnings: preview.warnings });
       setPreview(null);
       onImported?.();
     } catch (err) {
