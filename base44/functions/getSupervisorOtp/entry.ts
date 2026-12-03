@@ -46,14 +46,15 @@ export default async function (req) {
         continue;
       }
 
-      const result = await readOtpMessages(accessToken, { limit });
+      const result = await readOtpMessages(accessToken, { limit: Math.max(limit, 8) });
       if (result.ok) {
+        const otps = result.messages.filter((m) => m.otp).slice(0, limit);
         return Response.json({
           available: true,
           source: source.name,
           checked_at: new Date().toISOString(),
-          otp_found: result.messages.some((m) => m.otp),
-          messages: result.messages,
+          otp_found: otps.length > 0,
+          messages: otps,
         });
       }
       lastStatus = result.status;

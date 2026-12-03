@@ -17,6 +17,13 @@ export function extractOtp(text) {
   return standalone ? standalone[1] : null;
 }
 
+/** Pulls the "Username <id> is <code>" pairing out of an OTP email. */
+export function extractLoginId(text) {
+  if (!text) return null;
+  const match = text.match(/username\s+(\S+?)\s+is\s+\d{4,8}/i);
+  return match ? match[1] : null;
+}
+
 export async function readOtpMessages(accessToken, { limit = 5, query = '' } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 5, 1), 10);
   const listUrl =
@@ -58,6 +65,7 @@ export async function readOtpMessages(accessToken, { limit = 5, query = '' } = {
           : headerValue(headers, 'date'),
         snippet,
         otp: extractOtp(`${subject} ${snippet}`),
+        login_id: extractLoginId(`${subject} ${snippet}`),
       };
     })
   );

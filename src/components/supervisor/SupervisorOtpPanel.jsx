@@ -57,7 +57,7 @@ export default function SupervisorOtpPanel() {
         {data?.available && (
           <div className="space-y-2">
             {data.messages?.length === 0 && (
-              <p className="text-sm text-slate-500">Mailbox read OK — no messages found.</p>
+              <p className="text-sm text-slate-500">No OTP emails received yet.</p>
             )}
             {data.messages?.map((msg) => (
               <div
@@ -65,10 +65,12 @@ export default function SupervisorOtpPanel() {
                 className="flex items-start justify-between gap-3 bg-slate-50 rounded-lg px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-700 truncate">
-                    {msg.subject || "(no subject)"}
+                  <p className="text-sm font-medium text-slate-800 truncate">
+                    {msg.login_id || msg.subject || "(no subject)"}
                   </p>
-                  <p className="text-xs text-slate-400 truncate">{msg.from}</p>
+                  <p className="text-xs text-slate-400 truncate">
+                    {msg.login_id ? msg.subject : msg.from}
+                  </p>
                 </div>
                 <div className="text-right shrink-0">
                   {msg.otp ? (
