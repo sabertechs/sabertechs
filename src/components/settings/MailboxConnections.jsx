@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, CheckCircle, Loader2, Mail, Plug, Unplug } from "lucide-react";
+import OtpReadTest from "@/components/settings/OtpReadTest";
 
 const MAILBOXES = [
   {
@@ -155,6 +156,8 @@ export default function MailboxConnections() {
                 </p>
               )}
               {state?.error && <p className="text-xs text-red-600 mt-3">{state.error}</p>}
+
+              {state?.connected && <OtpReadTest connectorKey={mailbox.key} />}
             </div>
           );
         })}
