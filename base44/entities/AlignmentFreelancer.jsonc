@@ -1,0 +1,157 @@
+{
+  "name": "AlignmentFreelancer",
+  "type": "object",
+  "properties": {
+    "freelancer_id": {
+      "type": "string",
+      "description": "Stable freelancer ID used across alignment sheets, e.g. FR1001"
+    },
+    "full_name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "mobile": {
+      "type": "string",
+      "description": "10-digit mobile number"
+    },
+    "work_type": {
+      "type": "string",
+      "enum": [
+        "online",
+        "centre",
+        "both"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ],
+      "description": "Work modes this freelancer can be allocated to"
+    },
+    "default_centre_id": {
+      "type": "string",
+      "description": "Centre the freelancer normally works from, if any"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Active",
+        "Inactive"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "Active"
+    },
+    "record_key": {
+      "type": "string",
+      "description": "Dedupe key: freelancer_id"
+    }
+  },
+  "required": [
+    "freelancer_id",
+    "full_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Assistant Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Team Lead"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Assistant Manager"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Assistant Manager"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        }
+      ]
+    }
+  }
+}

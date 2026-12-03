@@ -22,6 +22,7 @@ export const MODULES = {
   attendance:    { name: 'Attendance',     description: 'Track and manage employee attendance' },
   expenses:      { name: 'Expenses',       description: 'Expense claims and approvals' },
   projects:      { name: 'Projects',       description: 'Manage projects, tasks, and assignments' },
+  alignment:     { name: 'Workforce Alignment', description: 'Phase 1 slots, availability, supervisors and alignment' },
   assets:        { name: 'Assets',         description: 'Company asset lifecycle management' },
   communication: { name: 'Communication',  description: 'Notifications, policies, company feed' },
   reports:       { name: 'Reports',        description: 'Reports and analytics dashboards' },
@@ -76,6 +77,10 @@ export const PERMISSIONS = {
   'projects.export':         { label: 'Export Projects',        module: 'projects',      description: 'Export projects to Drive' },
   'projects.analytics':      { label: 'Project Analytics',      module: 'projects',      description: 'View project reports and analytics' },
   'projects.task_templates': { label: 'Task Templates',         module: 'projects',      description: 'Manage reusable project task templates' },
+
+  // ── WORKFORCE ALIGNMENT (Phase 1) ────────────────────
+  'alignment.view':          { label: 'View Alignment',         module: 'alignment',     description: 'See slots, availability, supervisors and assignments' },
+  'alignment.manage':        { label: 'Manage Alignment',       module: 'alignment',     description: 'Import and change alignment data' },
 
   // ── ASSETS ───────────────────────────────────────────
   'assets.view':             { label: 'View Assets',            module: 'assets',        description: 'See asset list and details' },
@@ -247,6 +252,8 @@ export const PAGE_PERMISSIONS = {
   ProjectAnalytics: 'projects.analytics',
   TaskTemplates: 'projects.task_templates',
   FreelancerProjects: 'projects.view',
+  // Workforce Alignment
+  WorkforceAlignment: ['alignment.view', 'alignment.manage'],
   // Assets
   AssetDashboard: 'assets.manage',
   AssetList: 'assets.manage',

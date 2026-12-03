@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   Package, Users, Briefcase, Gamepad2, Shield, Settings, Save, AlertCircle,
   UserPlus, Newspaper, Clock, DollarSign, Receipt, Megaphone, BarChart2,
+  CalendarClock,
 } from "lucide-react";
 import { MODULES } from "@/lib/permissions";
 import { createEntity, updateEntity } from "@/lib/entityMutations";
@@ -20,6 +21,7 @@ const MODULE_ICONS = {
   attendance: Clock,
   expenses: Receipt,
   projects: Briefcase,
+  alignment: CalendarClock,
   assets: Package,
   communication: Megaphone,
   reports: BarChart2,

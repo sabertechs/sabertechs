@@ -28,7 +28,8 @@ import {
   Gamepad2,
   Briefcase,
   ClipboardList,
-  BarChart2
+  BarChart2,
+  CalendarClock
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -192,6 +193,9 @@ export default function Layout({ children, currentPageName }) {
     if (can('projects.view') && isModuleEnabled('projects')) items.push({ name: "Projects", icon: Briefcase, page: "ProjectManagement" });
     if (can('projects.task_templates') && isModuleEnabled('projects')) items.push({ name: "Task Templates", icon: ClipboardList, page: "TaskTemplates" });
     if (can('projects.analytics') && isModuleEnabled('projects')) items.push({ name: "Project Analytics", icon: LayoutDashboard, page: "ProjectAnalytics" });
+
+    // Workforce Alignment
+    if (can('alignment.view') && isModuleEnabled('alignment')) items.push({ name: "Workforce Alignment", icon: CalendarClock, page: "WorkforceAlignment" });
 
     // Communication
     if (can('feed.manage') && isModuleEnabled('company_feed')) items.push({ name: "Company Feed", icon: Newspaper, page: "CompanyFeed" });

@@ -1,0 +1,152 @@
+{
+  "name": "WorkSlot",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "SaberTechs project code, e.g. PR001"
+    },
+    "work_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the slot runs on"
+    },
+    "slot_code": {
+      "type": "string",
+      "description": "Short slot code, e.g. S1"
+    },
+    "slot_name": {
+      "type": "string",
+      "description": "Readable slot name, e.g. Morning"
+    },
+    "start_time": {
+      "type": "string",
+      "description": "Slot start time (HH:mm)"
+    },
+    "end_time": {
+      "type": "string",
+      "description": "Slot end time (HH:mm)"
+    },
+    "work_mode": {
+      "type": "string",
+      "enum": [
+        "online",
+        "centre",
+        "both"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ],
+      "description": "Whether the slot is delivered online, at a centre, or both"
+    },
+    "record_key": {
+      "type": "string",
+      "description": "Dedupe key: project_id|work_date|slot_code"
+    }
+  },
+  "required": [
+    "project_id",
+    "work_date",
+    "slot_code"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Assistant Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Team Lead"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Assistant Manager"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Assistant Manager"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        }
+      ]
+    }
+  }
+}
