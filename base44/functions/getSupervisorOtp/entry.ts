@@ -57,6 +57,10 @@ export default async function (req) {
     }
 
     const scoped = Boolean(supervisor);
+    // Optional direct lookup: a supervisor can pull the latest OTP for any login
+    // ID (e.g. a replacement freelancer added mid-slot who is not yet in the
+    // assignment list).
+    const searchKey = String(body.search || '').trim().toLowerCase().split('@')[0];
     // Search only the mailbox messages that mention this supervisor's login IDs,
     // so codes are still found when the inbox is busy.
     const loginQuery = loginMap.size
@@ -64,6 +68,7 @@ export default async function (req) {
           .map((login) => login.split('@')[0])
           .join(' OR ')})`
       : '';
+    const query = searchKey ? `from:otp.mettl@mercer.com ${searchKey}` : scoped ? loginQuery : '';
 
     const sources = [
       {
@@ -89,13 +94,24 @@ export default async function (req) {
 
       const result = await readOtpMessages(accessToken, {
         limit: Math.max(limit * 3, 15),
-        query: scoped ? loginQuery : '',
+        query,
       });
       if (result.ok) {
         const withOtp = result.messages.filter((m) => m.otp && m.login_id);
 
         let messages;
-        if (scoped) {
+        if (searchKey) {
+          const seen = new Set();
+          messages = withOtp
+            .filter((m) => {
+              const login = m.login_id.toLowerCase();
+              if (!login.includes(searchKey) || seen.has(login)) return false;
+              seen.add(login);
+              return true;
+            })
+            .map((m) => ({ ...m, ...(loginMap.get(m.login_id.toLowerCase()) || {}) }))
+            .slice(0, limit);
+        } else if (scoped) {
           const seen = new Set();
           messages = withOtp
             .filter((m) => {
@@ -115,6 +131,7 @@ export default async function (req) {
           source: source.name,
           checked_at: new Date().toISOString(),
           scoped,
+          search: searchKey || null,
           mapped_count: loginMap.size,
           otp_found: messages.length > 0,
           messages,

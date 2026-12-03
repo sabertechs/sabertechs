@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
-import { AlertTriangle, CalendarDays, Loader2, RefreshCw, UserX } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw, UserX } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import SlotCard from "@/components/supervisor/SlotCard";
+import StatsStrip from "@/components/supervisor/StatsStrip";
 import SupervisorOtpPanel from "@/components/supervisor/SupervisorOtpPanel";
 import AddReplacementDialog from "@/components/supervisor/AddReplacementDialog";
 
@@ -67,14 +67,15 @@ export default function SupervisorWorkspace() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800">Supervisor Workspace</h2>
-          <p className="text-slate-500 text-sm">
+    <div className="space-y-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-slate-800">Supervisor Workspace</h2>
+          <p className="truncate text-xs text-slate-500">
             {data?.supervisor
               ? `${data.supervisor.full_name} (${data.supervisor.freelancer_id})`
               : "Your assigned slots and freelancers"}
+            {data?.date ? ` · ${format(new Date(`${data.date}T00:00:00`), "EEE, d MMM yyyy")}` : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -82,9 +83,9 @@ export default function SupervisorWorkspace() {
             type="date"
             value={date}
             onChange={(event) => setDate(event.target.value)}
-            className="w-40"
+            className="h-9 w-40 text-sm"
           />
-          <Button variant="outline" size="icon" disabled={loading} onClick={load}>
+          <Button variant="outline" size="sm" className="h-9 px-2" disabled={loading} onClick={load} title="Refresh">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
           </Button>
         </div>
@@ -97,7 +98,7 @@ export default function SupervisorWorkspace() {
       )}
 
       {data && !data.supervisor && (
-        <Card className="border-0 shadow-sm">
+        <Card className="border-slate-200 shadow-none">
           <CardContent className="py-10 text-center">
             <UserX className="w-10 h-10 text-slate-300 mx-auto mb-3" />
             <p className="font-medium text-slate-800">No supervisor record found for your account</p>
@@ -110,80 +111,72 @@ export default function SupervisorWorkspace() {
 
       {data?.supervisor && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="text-slate-600">
-              <CalendarDays className="w-3 h-3 mr-1" />
-              {format(new Date(`${data.date}T00:00:00`), "EEE, d MMM yyyy")}
-            </Badge>
-            <Badge className="bg-slate-100 text-slate-700">{data.stats.total} freelancers</Badge>
-            <Badge className="bg-indigo-100 text-indigo-700">{data.stats.marked} marked</Badge>
-            <Badge className="bg-green-100 text-green-700">{data.stats.present} present</Badge>
-            <Badge className="bg-red-100 text-red-700">{data.stats.absent} absent</Badge>
-          </div>
+          <StatsStrip stats={data.stats} />
 
           {data.pending_slots?.length > 0 && (
-            <Card className="border-amber-200 bg-amber-50 shadow-sm">
-              <CardContent className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium text-amber-900">Previous slot not completed</p>
-                    <ul className="text-sm text-amber-800 mt-1 space-y-0.5">
-                      {data.pending_slots.map((pending) => (
-                        <li key={`${pending.project_id}|${pending.slot_code}`}>
-                          {pending.slot_name} ({pending.start_time}–{pending.end_time}) —{" "}
-                          {pending.pending} freelancer{pending.pending > 1 ? "s" : ""} not marked
-                        </li>
-                      ))}
-                    </ul>
+            <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+                <p className="text-xs leading-relaxed text-amber-900">
+                  <span className="font-medium">Previous slot not completed · </span>
+                  {data.pending_slots
+                    .map(
+                      (pending) =>
+                        `${pending.slot_name} (${pending.start_time}–${pending.end_time}) — ${pending.pending} not marked`
+                    )
+                    .join(" · ")}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="h-8 bg-amber-600 text-xs hover:bg-amber-700"
+                onClick={() => {
+                  const first = data.pending_slots[0];
+                  slotRefs.current[`${first.project_id}|${first.slot_code}`]?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                  });
+                }}
+              >
+                Complete now
+              </Button>
+            </div>
+          )}
+
+          <div className="grid gap-3 lg:grid-cols-3 lg:items-start">
+            <div className="lg:col-start-3 lg:row-start-1 lg:sticky lg:top-4">
+              <SupervisorOtpPanel date={data.date} />
+            </div>
+
+            <div className="space-y-3 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+              {data.slots.length === 0 && (
+                <Card className="border-slate-200 shadow-none">
+                  <CardContent className="py-10 text-center text-sm text-slate-500">
+                    No slots assigned to you on this date.
+                  </CardContent>
+                </Card>
+              )}
+
+              {data.slots.map((slot) => {
+                const key = `${slot.project_id}|${slot.slot_code}`;
+                return (
+                  <div
+                    key={key}
+                    ref={(node) => {
+                      slotRefs.current[key] = node;
+                    }}
+                  >
+                    <SlotCard
+                      slot={slot}
+                      onMark={handleMark}
+                      onAdd={() => setAddSlot(slot)}
+                      busyKey={busyKey}
+                      isActive={data.active_slot_key === key}
+                    />
                   </div>
-                </div>
-                <Button
-                  className="bg-amber-600 hover:bg-amber-700"
-                  onClick={() => {
-                    const first = data.pending_slots[0];
-                    slotRefs.current[`${first.project_id}|${first.slot_code}`]?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "center",
-                    });
-                  }}
-                >
-                  Complete now
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          <SupervisorOtpPanel date={data.date} />
-
-          {data.slots.length === 0 && (
-            <Card className="border-0 shadow-sm">
-              <CardContent className="py-10 text-center text-slate-500">
-                No slots assigned to you on this date.
-              </CardContent>
-            </Card>
-          )}
-
-          <div className="space-y-3">
-            {data.slots.map((slot) => {
-              const key = `${slot.project_id}|${slot.slot_code}`;
-              return (
-                <div
-                  key={key}
-                  ref={(node) => {
-                    slotRefs.current[key] = node;
-                  }}
-                >
-                  <SlotCard
-                    slot={slot}
-                    onMark={handleMark}
-                    onAdd={() => setAddSlot(slot)}
-                    busyKey={busyKey}
-                    isActive={data.active_slot_key === key}
-                  />
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </>
       )}
