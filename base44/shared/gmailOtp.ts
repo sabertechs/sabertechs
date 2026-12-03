@@ -25,7 +25,7 @@ export function extractLoginId(text) {
 }
 
 export async function readOtpMessages(accessToken, { limit = 5, query = '' } = {}) {
-  const safeLimit = Math.min(Math.max(Number(limit) || 5, 1), 10);
+  const safeLimit = Math.min(Math.max(Number(limit) || 5, 1), 30);
   const listUrl =
     `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${safeLimit}` +
     (query ? `&q=${encodeURIComponent(query)}` : '');

@@ -6,34 +6,39 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { KeyRound, Loader2, RefreshCw } from "lucide-react";
 
-export default function SupervisorOtpPanel() {
+export default function SupervisorOtpPanel({ date }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke("getSupervisorOtp", { limit: 5 });
+      const res = await base44.functions.invoke("getSupervisorOtp", { limit: 10, date });
       setData(res.data);
     } catch (error) {
       setData({ available: false, reason: "error", error: error.message });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [date]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  const noMatches = data?.available && (data.messages?.length || 0) === 0;
+
   return (
     <Card className="border-0 shadow-sm">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <KeyRound className="w-4 h-4 text-indigo-600" />
-            OTP Inbox
-          </CardTitle>
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <KeyRound className="w-4 h-4 text-indigo-600" />
+              OTP Inbox
+            </CardTitle>
+            <p className="text-xs text-slate-400 mt-1">Only OTPs for the login IDs of your freelancers</p>
+          </div>
           <Button size="sm" variant="outline" disabled={loading} onClick={load}>
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
           </Button>
@@ -56,8 +61,12 @@ export default function SupervisorOtpPanel() {
 
         {data?.available && (
           <div className="space-y-2">
-            {data.messages?.length === 0 && (
-              <p className="text-sm text-slate-500">No OTP emails received yet.</p>
+            {noMatches && (
+              <p className="text-sm text-slate-500">
+                {data.scoped && !data.mapped_count
+                  ? "No login IDs are mapped to your freelancers for this date yet."
+                  : "No OTP received yet for your freelancers."}
+              </p>
             )}
             {data.messages?.map((msg) => (
               <div
@@ -66,22 +75,14 @@ export default function SupervisorOtpPanel() {
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-800 truncate">
-                    {msg.login_id || msg.subject || "(no subject)"}
+                    {msg.freelancer_name || msg.login_id || msg.subject || "(no subject)"}
                   </p>
-                  <p className="text-xs text-slate-400 truncate">
-                    {msg.login_id ? msg.subject : msg.from}
-                  </p>
+                  <p className="text-xs text-slate-400 truncate">{msg.login_id || msg.from}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  {msg.otp ? (
-                    <Badge className="bg-green-100 text-green-700 font-mono tracking-widest text-sm">
-                      {msg.otp}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-slate-400">
-                      no code
-                    </Badge>
-                  )}
+                  <Badge className="bg-green-100 text-green-700 font-mono tracking-widest text-sm">
+                    {msg.otp}
+                  </Badge>
                   <p className="text-[11px] text-slate-400 mt-1">
                     {msg.received_at ? format(new Date(msg.received_at), "d MMM, HH:mm") : "-"}
                   </p>

@@ -103,7 +103,7 @@ export default function SupervisorWorkspace() {
             <Badge className="bg-red-100 text-red-700">{data.stats.absent} absent</Badge>
           </div>
 
-          <SupervisorOtpPanel />
+          <SupervisorOtpPanel date={data.date} />
 
           {data.slots.length === 0 && (
             <Card className="border-0 shadow-sm">

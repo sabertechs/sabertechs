@@ -1,0 +1,59 @@
+{
+  "name": "FreelancerLoginMapping",
+  "type": "object",
+  "properties": {
+    "freelancer_id": {
+      "type": "string",
+      "description": "Registered SaberTechs freelancer email/identifier"
+    },
+    "freelancer_name": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "project_login_email": {
+      "type": "string",
+      "format": "email"
+    },
+    "account_status": {
+      "type": "string",
+      "enum": [
+        "Active",
+        "Inactive"
+      ],
+      "default": "Active"
+    },
+    "record_key": {
+      "type": "string",
+      "description": "Unique mapping key: project_id|project_login_email"
+    }
+  },
+  "required": [
+    "freelancer_id",
+    "project_id",
+    "project_login_email"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    }
+  }
+}

@@ -1,10 +1,16 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { can } from '../../shared/permissions.ts';
 import { readOtpMessages } from '../../shared/gmailOtp.ts';
-import { resolveSupervisor } from '../../shared/supervisor.ts';
+import { fetchAll, istToday, resolveSupervisor } from '../../shared/supervisor.ts';
 
 const METTL_CONNECTOR_ID = '6b1103f96d9a4909ace9c41a';
 
+/**
+ * Returns only the OTPs belonging to the signed-in supervisor's own freelancers
+ * for the given date: each OTP email's login ID is matched against the
+ * FreelancerLoginMapping of the freelancers assigned to that supervisor.
+ * Admins / system-settings users see the unfiltered inbox.
+ */
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -14,7 +20,8 @@ export default async function (req) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const limit = body.limit || 5;
+    const limit = Math.min(Math.max(Number(body.limit) || 5, 1), 20);
+    const date = body.date || istToday();
 
     const supervisor = await resolveSupervisor(base44, user);
     const privileged =
@@ -23,6 +30,40 @@ export default async function (req) {
     if (!privileged) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
+
+    // login ID (lowercase) -> freelancer it belongs to
+    const loginMap = new Map();
+    if (supervisor) {
+      const assignments = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {
+        work_date: date,
+        supervisor_id: supervisor.freelancer_id,
+      });
+      const freelancerIds = [...new Set(assignments.map((a) => a.freelancer_id).filter(Boolean))];
+
+      if (freelancerIds.length) {
+        const mappings = await fetchAll(base44.asServiceRole.entities.FreelancerLoginMapping, {
+          freelancer_id: { $in: freelancerIds },
+        });
+        mappings.forEach((mapping) => {
+          const login = (mapping.project_login_email || '').toLowerCase();
+          if (!login) return;
+          loginMap.set(login, {
+            freelancer_id: mapping.freelancer_id,
+            freelancer_name: mapping.freelancer_name,
+            project_id: mapping.project_id,
+          });
+        });
+      }
+    }
+
+    const scoped = Boolean(supervisor);
+    // Search only the mailbox messages that mention this supervisor's login IDs,
+    // so codes are still found when the inbox is busy.
+    const loginQuery = loginMap.size
+      ? `from:otp.mettl@mercer.com (${[...loginMap.keys()]
+          .map((login) => login.split('@')[0])
+          .join(' OR ')})`
+      : '';
 
     const sources = [
       {
@@ -46,15 +87,37 @@ export default async function (req) {
         continue;
       }
 
-      const result = await readOtpMessages(accessToken, { limit: Math.max(limit, 8) });
+      const result = await readOtpMessages(accessToken, {
+        limit: Math.max(limit * 3, 15),
+        query: scoped ? loginQuery : '',
+      });
       if (result.ok) {
-        const otps = result.messages.filter((m) => m.otp).slice(0, limit);
+        const withOtp = result.messages.filter((m) => m.otp && m.login_id);
+
+        let messages;
+        if (scoped) {
+          const seen = new Set();
+          messages = withOtp
+            .filter((m) => {
+              const login = m.login_id.toLowerCase();
+              if (!loginMap.has(login) || seen.has(login)) return false;
+              seen.add(login);
+              return true;
+            })
+            .map((m) => ({ ...m, ...loginMap.get(m.login_id.toLowerCase()) }))
+            .slice(0, limit);
+        } else {
+          messages = withOtp.slice(0, limit);
+        }
+
         return Response.json({
           available: true,
           source: source.name,
           checked_at: new Date().toISOString(),
-          otp_found: otps.length > 0,
-          messages: otps,
+          scoped,
+          mapped_count: loginMap.size,
+          otp_found: messages.length > 0,
+          messages,
         });
       }
       lastStatus = result.status;
