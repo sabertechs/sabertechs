@@ -104,7 +104,7 @@ export default function SupervisorOtpPanel({ date }) {
             <Input
               value={term}
               onChange={(event) => setTerm(event.target.value)}
-              placeholder="Search login ID or email"
+              placeholder="Search any project login ID or email"
               className="h-9 pl-8 pr-7 text-sm"
             />
             {term && (
