@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
-import { CalendarDays, Loader2, RefreshCw, UserX } from "lucide-react";
+import { AlertTriangle, CalendarDays, Loader2, RefreshCw, UserX } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import SlotCard from "@/components/supervisor/SlotCard";
 import SupervisorOtpPanel from "@/components/supervisor/SupervisorOtpPanel";
+import AddReplacementDialog from "@/components/supervisor/AddReplacementDialog";
 
 const istToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -16,6 +17,8 @@ export default function SupervisorWorkspace() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState(null);
+  const [addSlot, setAddSlot] = useState(null);
+  const slotRefs = useRef({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -30,6 +33,21 @@ export default function SupervisorWorkspace() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Slots roll over during the day: refresh every minute so the page moves to
+  // the new slot on its own.
+  useEffect(() => {
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  // Bring the live (or next) slot into view when it changes.
+  useEffect(() => {
+    const key = data?.active_slot_key;
+    if (!key) return;
+    const node = slotRefs.current[key];
+    if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [data?.active_slot_key]);
 
   const handleMark = async (slot, freelancer, status) => {
     const key = `${slot.project_id}|${slot.slot_code}|${freelancer.freelancer_id}`;
@@ -103,6 +121,39 @@ export default function SupervisorWorkspace() {
             <Badge className="bg-red-100 text-red-700">{data.stats.absent} absent</Badge>
           </div>
 
+          {data.pending_slots?.length > 0 && (
+            <Card className="border-amber-200 bg-amber-50 shadow-sm">
+              <CardContent className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-amber-900">Previous slot not completed</p>
+                    <ul className="text-sm text-amber-800 mt-1 space-y-0.5">
+                      {data.pending_slots.map((pending) => (
+                        <li key={`${pending.project_id}|${pending.slot_code}`}>
+                          {pending.slot_name} ({pending.start_time}–{pending.end_time}) —{" "}
+                          {pending.pending} freelancer{pending.pending > 1 ? "s" : ""} not marked
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                <Button
+                  className="bg-amber-600 hover:bg-amber-700"
+                  onClick={() => {
+                    const first = data.pending_slots[0];
+                    slotRefs.current[`${first.project_id}|${first.slot_code}`]?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center",
+                    });
+                  }}
+                >
+                  Complete now
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
           <SupervisorOtpPanel date={data.date} />
 
           {data.slots.length === 0 && (
@@ -114,16 +165,43 @@ export default function SupervisorWorkspace() {
           )}
 
           <div className="space-y-3">
-            {data.slots.map((slot) => (
-              <SlotCard
-                key={`${slot.project_id}|${slot.slot_code}`}
-                slot={slot}
-                onMark={handleMark}
-                busyKey={busyKey}
-              />
-            ))}
+            {data.slots.map((slot) => {
+              const key = `${slot.project_id}|${slot.slot_code}`;
+              return (
+                <div
+                  key={key}
+                  ref={(node) => {
+                    slotRefs.current[key] = node;
+                  }}
+                >
+                  <SlotCard
+                    slot={slot}
+                    onMark={handleMark}
+                    onAdd={() => setAddSlot(slot)}
+                    busyKey={busyKey}
+                    isActive={data.active_slot_key === key}
+                  />
+                </div>
+              );
+            })}
           </div>
         </>
+      )}
+
+      {addSlot && (
+        <AddReplacementDialog
+          key={`${addSlot.project_id}|${addSlot.slot_code}`}
+          open={!!addSlot}
+          onOpenChange={(open) => {
+            if (!open) setAddSlot(null);
+          }}
+          slot={addSlot}
+          workDate={data?.date}
+          onAdded={async () => {
+            setAddSlot(null);
+            await load();
+          }}
+        />
       )}
     </div>
   );

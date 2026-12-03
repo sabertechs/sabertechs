@@ -100,6 +100,41 @@ export default async function (req) {
       slot.freelancers.sort((x, y) => x.full_name.localeCompare(y.full_name))
     );
 
+    const today = istToday();
+    const nowTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
+    // Slot rollover: a slot is past once its end time has passed, live while it
+    // is running, and upcoming before it starts.
+    slotList.forEach((slot) => {
+      slot.pending = slot.freelancers.filter((f) => !f.status).length;
+      const started = !!slot.start_time && slot.start_time <= nowTime;
+      const ended = !!slot.end_time && slot.end_time <= nowTime;
+      if (date < today || (date === today && ended)) slot.state = 'past';
+      else if (date === today && started) slot.state = 'live';
+      else slot.state = 'upcoming';
+    });
+
+    const activeSlot =
+      slotList.find((s) => s.state === 'live') ||
+      slotList.find((s) => s.state === 'upcoming') ||
+      null;
+
+    const pendingSlots = slotList
+      .filter((s) => s.state === 'past' && s.pending > 0)
+      .map((s) => ({
+        project_id: s.project_id,
+        slot_code: s.slot_code,
+        slot_name: s.slot_name,
+        start_time: s.start_time,
+        end_time: s.end_time,
+        pending: s.pending,
+      }));
+
     const everyone = slotList.flatMap((slot) => slot.freelancers);
 
     return Response.json({
@@ -110,6 +145,8 @@ export default async function (req) {
         email: supervisor.email || user.email,
       },
       slots: slotList,
+      active_slot_key: activeSlot ? `${activeSlot.project_id}|${activeSlot.slot_code}` : null,
+      pending_slots: pendingSlots,
       stats: {
         total: everyone.length,
         marked: everyone.filter((f) => f.status).length,

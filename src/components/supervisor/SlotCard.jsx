@@ -2,7 +2,7 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Loader2 } from "lucide-react";
+import { Clock, Loader2, Plus } from "lucide-react";
 
 const STATUS_OPTIONS = [
   { value: "present", label: "Present", active: "bg-green-600 text-white hover:bg-green-700" },
@@ -10,11 +10,11 @@ const STATUS_OPTIONS = [
   { value: "absent", label: "Absent", active: "bg-red-600 text-white hover:bg-red-700" },
 ];
 
-export default function SlotCard({ slot, onMark, busyKey }) {
+export default function SlotCard({ slot, onMark, busyKey, onAdd, isActive }) {
   const marked = slot.freelancers.filter((f) => f.status).length;
 
   return (
-    <Card className="border-0 shadow-sm">
+    <Card className={isActive ? "border-indigo-300 ring-1 ring-indigo-200 shadow-sm" : "border-0 shadow-sm"}>
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -24,6 +24,10 @@ export default function SlotCard({ slot, onMark, busyKey }) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {isActive && <Badge className="bg-green-600 text-white">Live slot</Badge>}
+            {slot.pending > 0 && (
+              <Badge className="bg-orange-100 text-orange-700">{slot.pending} not marked</Badge>
+            )}
             {slot.start_time && (
               <Badge variant="outline" className="text-slate-600">
                 <Clock className="w-3 h-3 mr-1" />
@@ -33,6 +37,10 @@ export default function SlotCard({ slot, onMark, busyKey }) {
             <Badge className="bg-indigo-50 text-indigo-700">
               {marked}/{slot.freelancers.length} marked
             </Badge>
+            <Button size="sm" variant="outline" onClick={onAdd} title="Add replacement freelancer">
+              <Plus className="w-4 h-4 mr-1" />
+              Add
+            </Button>
           </div>
         </div>
       </CardHeader>
@@ -56,13 +64,13 @@ export default function SlotCard({ slot, onMark, busyKey }) {
             <div className="flex gap-1.5">
               {STATUS_OPTIONS.map((option) => {
                 const key = `${slot.project_id}|${slot.slot_code}|${freelancer.freelancer_id}`;
-                const isActive = freelancer.status === option.value;
+                const isActiveStatus = freelancer.status === option.value;
                 return (
                   <Button
                     key={option.value}
                     size="sm"
-                    variant={isActive ? "default" : "outline"}
-                    className={isActive ? option.active : ""}
+                    variant={isActiveStatus ? "default" : "outline"}
+                    className={isActiveStatus ? option.active : ""}
                     disabled={busyKey === key}
                     onClick={() => onMark(slot, freelancer, option.value)}
                   >
