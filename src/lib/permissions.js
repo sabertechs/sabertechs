@@ -63,6 +63,7 @@ export const PERMISSIONS = {
   'attendance.self.mark':    { label: 'Mark Own Attendance',    module: 'attendance',    description: 'Check in / check out for self' },
   'attendance.team.view':    { label: 'View Team Attendance',   module: 'attendance',    description: 'See attendance for the team' },
   'attendance.team.edit':    { label: 'Edit Team Attendance',   module: 'attendance',    description: 'Mark & edit attendance for team' },
+  'attendance.supervisor_workspace': { label: 'Supervisor Workspace', module: 'attendance', description: 'Mark attendance for assigned freelancer slots and view their login OTPs' },
 
   // ── EXPENSES ─────────────────────────────────────────
   'expenses.self.submit':    { label: 'Submit Expenses',        module: 'expenses',      description: 'Submit own expense claims' },

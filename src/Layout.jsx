@@ -128,11 +128,23 @@ export default function Layout({ children, currentPageName }) {
     staleTime: 10 * 60 * 1000,
   });
 
+  // Supervisor Workspace access is identity-based: the user must be an
+  // admin-selected supervisor (active SlotSupervisor record for their
+  // alignment profile) or hold the explicit designation permission.
+  const { data: supervisorAccess, isLoading: supervisorAccessLoading } = useQuery({
+    queryKey: ['supervisor-access', user?.email],
+    queryFn: async () => (await base44.functions.invoke('getSupervisorAccess', {})).data,
+    enabled: !!user?.email,
+    staleTime: 10 * 60 * 1000,
+  });
+
   const isAdmin = user?.data?.designation?.toLowerCase() === 'admin';
   // Way 1: permission source is user.data (designation + employment_type), not the Employee record.
   const perms = useMemo(() => getEffectivePermissions(user, designationPermissions), [user, designationPermissions]);
   const isFreelancerUser = useMemo(() => isFreelancer(user), [user]);
   const can = useCallback((permission) => isAdmin || resolveCan(perms, permission), [isAdmin, perms]);
+  const canSupervisorWorkspace =
+    isAdmin || !!supervisorAccess?.is_supervisor || resolveCan(perms, 'attendance.supervisor_workspace');
 
   const getNavItems = useCallback(() => {
     const items = [];
@@ -145,7 +157,7 @@ export default function Layout({ children, currentPageName }) {
     // Freelancer self-service
     if (isFreelancerUser) {
       if (can('projects.view') && isModuleEnabled('projects')) items.push({ name: "Projects", icon: Briefcase, page: "FreelancerProjects" });
-      if (isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
+      if (canSupervisorWorkspace && isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
       items.push({ name: "My Payslips", icon: FileText, page: "MyPayslips" });
       items.push({ name: "My Payroll", icon: DollarSign, page: "FreelancerPayrollView" });
       if (isModuleEnabled('company_feed')) items.push({ name: "Company Feed", icon: Newspaper, page: "CompanyFeed" });
@@ -183,7 +195,7 @@ export default function Layout({ children, currentPageName }) {
 
     // Operations
     if (can('attendance.team.view') && isModuleEnabled('attendance')) items.push({ name: "Attendance", icon: Clock, page: "AttendanceManagement" });
-    if (can('attendance.team.view') && isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
+    if (canSupervisorWorkspace && isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
     if (can('payroll.employee.view') || can('payroll.employee.edit')) items.push({ name: "Payslips", icon: FileText, page: "PayslipManagement" });
     if (can('hr.bg_verification')) items.push({ name: "BG Verification", icon: ShieldCheck, page: "BackgroundVerification" });
     if (can('hr.api_verification')) items.push({ name: "API Verification", icon: ShieldCheck, page: "APIModule" });
@@ -214,7 +226,7 @@ export default function Layout({ children, currentPageName }) {
     // complete. The route stays in App.jsx for direct admin audit access.
 
     return items;
-  }, [isAdmin, perms, isFreelancerUser, employeeData, moduleSettings, designationPermissions]);
+  }, [isAdmin, perms, isFreelancerUser, employeeData, moduleSettings, designationPermissions, canSupervisorWorkspace]);
 
   const navItems = useMemo(() => getNavItems(), [getNavItems]);
 
@@ -224,7 +236,7 @@ export default function Layout({ children, currentPageName }) {
 
   // Wait for the permission cascade to load before gating routes (non-admins
   // need their Designation Access permissions to resolve can() correctly).
-  if (loading || (!isAdmin && permsLoading)) {
+  if (loading || (!isAdmin && permsLoading) || supervisorAccessLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
@@ -263,6 +275,12 @@ export default function Layout({ children, currentPageName }) {
 
   // Route protection: hidden sidebar items must not be directly accessible by
   // URL. Uses the same central resolver (can) as the sidebar.
+  // Supervisor Workspace: only admin-selected supervisors (or an explicit
+  // designation permission) may open it, whatever their designation is.
+  if (currentPageName === 'SupervisorWorkspace' && !canSupervisorWorkspace) {
+    return <Navigate to={createPageUrl(getDesignationDashboard(user, perms))} replace />;
+  }
+
   const requiredPerm = PAGE_PERMISSIONS[currentPageName];
   if (requiredPerm) {
     const allowed = Array.isArray(requiredPerm)
