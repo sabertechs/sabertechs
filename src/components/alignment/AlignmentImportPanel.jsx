@@ -3,14 +3,11 @@ import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle, Download, FileSpreadsheet, Loader2, Upload, X } from "lucide-react";
-import { fetchAllRecords } from "@/lib/paginatedFetch";
 import {
   downloadAlignmentTemplate,
   parseAlignmentWorkbook,
   buildAlignmentPreview,
 } from "@/lib/alignmentTemplate";
-
-const CHUNK = 200;
 
 export default function AlignmentImportPanel({ onImported }) {
   const [busy, setBusy] = useState(false);
@@ -51,54 +48,24 @@ export default function AlignmentImportPanel({ onImported }) {
     if (!preview) return;
     setBusy(true);
     try {
-      const [freelancers, slots, supervisors, availability, assignments] = await Promise.all([
-        fetchAllRecords(base44.entities.AlignmentFreelancer),
-        fetchAllRecords(base44.entities.WorkSlot),
-        fetchAllRecords(base44.entities.SlotSupervisor),
-        fetchAllRecords(base44.entities.SlotAvailability),
-        fetchAllRecords(base44.entities.SlotAssignment),
-      ]);
+      // The whole import is saved server-side under management authorisation so
+      // that Admin, HR Head, Senior Manager and Assistant Manager can all import.
+      const res = await base44.functions.invoke("importAlignmentData", {
+        freelancers: preview.freelancers,
+        slots: preview.slots,
+        supervisors: preview.supervisors,
+        availability: preview.availability,
+        assignments: preview.assignments,
+        attendance: preview.attendance,
+        mappings: preview.mappings,
+      });
 
-      const keys = {
-        AlignmentFreelancer: new Set(freelancers.map((r) => r.record_key)),
-        WorkSlot: new Set(slots.map((r) => r.record_key)),
-        SlotSupervisor: new Set(supervisors.map((r) => r.record_key)),
-        SlotAvailability: new Set(availability.map((r) => r.record_key)),
-        SlotAssignment: new Set(assignments.map((r) => r.record_key)),
-      };
-
-      const result = {};
-      const save = async (entity, records) => {
-        const fresh = [];
-        let skipped = 0;
-        records.forEach((rec) => {
-          if (keys[entity].has(rec.record_key)) skipped += 1;
-          else {
-            keys[entity].add(rec.record_key);
-            fresh.push(rec);
-          }
-        });
-        for (let i = 0; i < fresh.length; i += CHUNK) {
-          await base44.entities[entity].bulkCreate(fresh.slice(i, i + CHUNK));
-        }
-        result[entity] = { created: fresh.length, skipped };
-      };
-
-      await save("AlignmentFreelancer", preview.freelancers);
-      await save("WorkSlot", preview.slots);
-      await save("SlotSupervisor", preview.supervisors);
-      await save("SlotAvailability", preview.availability);
-      await save("SlotAssignment", preview.assignments);
-
-      if (preview.attendance.length || preview.mappings.length) {
-        const res = await base44.functions.invoke("importAlignmentExtras", {
-          attendance: preview.attendance,
-          mappings: preview.mappings,
-        });
-        result.extras = res.data;
+      if (res.data?.error) {
+        setFileError(res.data.error);
+        return;
       }
 
-      setSummary({ result, errors: preview.errors, warnings: preview.warnings });
+      setSummary({ result: res.data, errors: preview.errors, warnings: preview.warnings });
       setPreview(null);
       onImported?.();
     } catch (err) {
