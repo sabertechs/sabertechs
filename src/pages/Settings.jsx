@@ -21,6 +21,7 @@ import {
   BookOpen
 } from "lucide-react";
 import LMSConfiguration from "@/components/settings/LMSConfiguration";
+import MailboxConnections from "@/components/settings/MailboxConnections";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -351,6 +352,7 @@ export default function Settings() {
           <TabsTrigger value="holidays">Holidays</TabsTrigger>
           <TabsTrigger value="lms">LMS</TabsTrigger>
           <TabsTrigger value="email">Email Config</TabsTrigger>
+          <TabsTrigger value="mailboxes">Mailboxes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="departments" className="mt-6">
@@ -544,6 +546,10 @@ export default function Settings() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="mailboxes" className="mt-6">
+          <MailboxConnections />
         </TabsContent>
 
         <TabsContent value="holidays" className="mt-6">
