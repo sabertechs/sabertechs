@@ -4,7 +4,7 @@
   "properties": {
     "project_id": {
       "type": "string",
-      "description": "SaberTechs project code, e.g. PR001"
+      "description": "SaberTechs project code, e.g. PROJECT001"
     },
     "work_date": {
       "type": "string",
@@ -26,6 +26,14 @@
     "end_time": {
       "type": "string",
       "description": "Slot end time (HH:mm)"
+    },
+    "drive_timing": {
+      "type": "string",
+      "description": "Optional readable session window, e.g. 09:00 AM - 12:00 PM"
+    },
+    "login_time": {
+      "type": "string",
+      "description": "Freelancer login time for the slot (HH:mm)"
     },
     "work_mode": {
       "type": "string",

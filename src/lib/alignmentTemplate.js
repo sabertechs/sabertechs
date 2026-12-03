@@ -1,170 +1,113 @@
 import * as XLSX from "xlsx";
 import { parseSpreadsheetDate } from "@/lib/spreadsheetDateUtils";
 
-// ── Sheet definitions ───────────────────────────────────────────────────────
-// Each sheet maps 1:1 to a Base44 entity. Freelancer_Master and Centre_Master
-// are masters; the other sheets reference them by stable ID.
-export const ALIGNMENT_SHEETS = [
-  {
-    sheet: "Project_Slots",
-    entity: "WorkSlot",
-    label: "Project Slots",
-    columns: ["Project_ID", "Work_Date", "Slot_Code", "Slot_Name", "Start_Time", "End_Time", "Work_Mode"],
-  },
-  {
-    sheet: "Freelancer_Master",
-    entity: "AlignmentFreelancer",
-    label: "Freelancers",
-    columns: ["Freelancer_ID", "Full_Name", "Email", "Mobile", "Work_Type", "Default_Centre_ID", "Status"],
-  },
-  {
-    sheet: "Availability",
-    entity: "SlotAvailability",
-    label: "Availability",
-    columns: ["Project_ID", "Work_Date", "Slot_Code", "Freelancer_ID", "Availability", "Work_Mode", "Centre_ID", "Remarks"],
-  },
-  {
-    sheet: "Supervisor_Selection",
-    entity: "SlotSupervisor",
-    label: "Supervisors",
-    columns: ["Project_ID", "Supervisor_ID", "Supervisor_Mode", "Max_Team_Size", "Can_Work_As_Freelancer", "Supervisor_Status", "Notes"],
-  },
-  {
-    sheet: "Initial_Alignment",
-    entity: "SlotAssignment",
-    label: "Initial Alignment",
-    columns: ["Project_ID", "Work_Date", "Slot_Code", "Freelancer_ID", "Supervisor_ID", "Work_Mode", "Centre_ID", "Lock_Assignment"],
-  },
-  {
-    sheet: "Centre_Master",
-    entity: "CentreMaster",
-    label: "Centres",
-    columns: ["Centre_ID", "Centre_Name", "Address", "Status"],
-  },
+// ── SaberTechs Phase 1 Standard Alignment Template ──────────────────────────
+// One workbook, one data sheet: one row = one freelancer assigned to one
+// project slot. Everything the app stores is derived from these rows.
+export const ALIGNMENT_SHEET = "Alignment_Data";
+
+export const ALIGNMENT_COLUMNS = [
+  "Project_Code",
+  "Project_Name",
+  "Work_Date",
+  "Slot_Code",
+  "Slot_Name",
+  "Start_Time",
+  "End_Time",
+  "Drive_Timing",
+  "Login_Time",
+  "Freelancer_Name",
+  "Freelancer_Email",
+  "Freelancer_Phone",
+  "Project_Login_ID",
+  "Supervisor_Name",
+  "Supervisor_Email",
+  "Supervisor_Phone",
+  "SME_Name",
+  "Availability_Status",
+  "Availability_Reason",
+  "Attendance_Status",
+  "Replacement_For_Email",
+  "Notes",
 ];
 
 export const READ_ME_ROWS = [
-  ["Purpose", "Import project slots, freelancer availability, admin-selected supervisors and initial alignment."],
-  ["Sample data", "All sample rows are illustrative. Replace them with real project data before upload."],
-  ["Stable IDs", "Freelancer_ID and Supervisor_ID must match existing SaberTechs freelancer records. Names are not matching keys."],
-  ["Upload sequence", "Complete Project_Slots, Freelancer_Master, Availability, Supervisor_Selection, optional Initial_Alignment, and Centre_Master when centre work is used."],
-  ["Availability", "Allowed values: Available, Unavailable, Not_Responded. Only Available is eligible for allocation."],
-  ["Work_Mode", "Allowed values: Online, Centre, Both."],
-  ["Duplicates", "Re-uploading a row with the same project, date, slot and freelancer is skipped, not duplicated."],
+  ["Purpose", "Use this standardized workbook for Phase 1 project alignment uploads. Upload only this template format."],
+  ["Workbook structure", "Fill the Alignment_Data sheet. One row represents one freelancer assigned to one project slot."],
+  ["Project identity", "Project_Code must be stable and consistent. Project_Name is the readable project/client name."],
+  ["Slot identity", "Use S1, S2 or S3 in Slot_Code. Slot_Name can be Morning, Afternoon, Evening, etc."],
+  ["Timing", "Enter Start_Time, End_Time and Login_Time in 24-hour HH:MM format. Drive_Timing is an optional readable session window."],
+  ["Freelancer identity", "Freelancer_Email and Freelancer_Phone are identity fields. At least one must be provided. If both are provided, use email as primary and phone as secondary validation. Do not invent a Freelancer_ID or Work_Type."],
+  ["Phone format", "Enter a 10-digit mobile number. Format the cell as text if Excel removes leading digits."],
+  ["Project login", "Project_Login_ID is the project-specific Mercer/login identifier used for OTP matching. It is separate from Freelancer_Email."],
+  ["Supervisor", "Supervisor_Email identifies the supervisor account. Supervisor assignment is project/slot-specific, not a permanent employee designation."],
+  ["Availability values", "Use exactly: Confirmed, Not Available, Not Responded."],
+  ["Attendance values", "Use Present, Absent or Half Day. Leave blank when attendance has not yet been recorded. Blank means Not Marked, not Absent."],
+  ["Replacement", "For a replacement assignment, enter the original freelancer email in Replacement_For_Email. For a normal assignment leave it blank."],
+  ["Duplicate rows", "Use one row per freelancer per project/date/slot. If a freelancer works multiple slots, create one row for each slot."],
+  ["Import safety", "The app should validate and preview rows before import. Do not import until the Admin confirms. Locked assignments must not be silently overwritten."],
+  ["Example row", "The first row in Alignment_Data is illustrative only. Replace or delete it before uploading."],
+  ["Current Phase 1 scope", "All freelancers are treated as online. Work_Type, Centre_Master and a separate Freelancer_ID are not required for this phase."],
 ];
 
-// ── Sample rows (mirror of the Phase 1 alignment template) ──────────────────
-const SAMPLE = {
-  Project_Slots: [
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Slot_Name: "Morning", Start_Time: "08:00", End_Time: "12:00", Work_Mode: "Online" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S2", Slot_Name: "Midday", Start_Time: "11:00", End_Time: "15:00", Work_Mode: "Centre" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S3", Slot_Name: "Evening", Start_Time: "16:00", End_Time: "20:00", Work_Mode: "Both" },
-  ],
-  Freelancer_Master: [
-    { Freelancer_ID: "FR1001", Full_Name: "Rahul Sharma", Email: "rahul.sample@example.com", Mobile: "9800001001", Work_Type: "Both", Default_Centre_ID: "", Status: "Active" },
-    { Freelancer_ID: "FR1002", Full_Name: "Neha Verma", Email: "neha.sample@example.com", Mobile: "9800001002", Work_Type: "Online", Default_Centre_ID: "", Status: "Active" },
-    { Freelancer_ID: "FR1003", Full_Name: "Aman Singh", Email: "aman.sample@example.com", Mobile: "9800001003", Work_Type: "Centre", Default_Centre_ID: "DEL001", Status: "Active" },
-    { Freelancer_ID: "FR1004", Full_Name: "Simran Kaur", Email: "simran.sample@example.com", Mobile: "9800001004", Work_Type: "Both", Default_Centre_ID: "DEL001", Status: "Active" },
-    { Freelancer_ID: "FR1005", Full_Name: "Karan Mehta", Email: "karan.sample@example.com", Mobile: "9800001005", Work_Type: "Online", Default_Centre_ID: "", Status: "Active" },
-    { Freelancer_ID: "FR1006", Full_Name: "Priya Nair", Email: "priya.sample@example.com", Mobile: "9800001006", Work_Type: "Online", Default_Centre_ID: "", Status: "Active" },
-    { Freelancer_ID: "FR1007", Full_Name: "Arjun Patel", Email: "arjun.sample@example.com", Mobile: "9800001007", Work_Type: "Both", Default_Centre_ID: "", Status: "Active" },
-    { Freelancer_ID: "FR1008", Full_Name: "Divya Rao", Email: "divya.sample@example.com", Mobile: "9800001008", Work_Type: "Online", Default_Centre_ID: "", Status: "Active" },
-    { Freelancer_ID: "FR1009", Full_Name: "Vikram Joshi", Email: "vikram.sample@example.com", Mobile: "9800001009", Work_Type: "Centre", Default_Centre_ID: "DEL001", Status: "Active" },
-    { Freelancer_ID: "FR1010", Full_Name: "Sneha Gupta", Email: "sneha.sample@example.com", Mobile: "9800001010", Work_Type: "Both", Default_Centre_ID: "DEL001", Status: "Active" },
-  ],
-  Availability: [
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Freelancer_ID: "FR1001", Availability: "Available", Work_Mode: "Online", Centre_ID: "", Remarks: "Supervisor candidate" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Freelancer_ID: "FR1002", Availability: "Available", Work_Mode: "Online", Centre_ID: "", Remarks: "" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Freelancer_ID: "FR1005", Availability: "Available", Work_Mode: "Online", Centre_ID: "", Remarks: "" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Freelancer_ID: "FR1007", Availability: "Available", Work_Mode: "Online", Centre_ID: "", Remarks: "" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Freelancer_ID: "FR1008", Availability: "Not_Responded", Work_Mode: "Online", Centre_ID: "", Remarks: "Not eligible until confirmed" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S2", Freelancer_ID: "FR1003", Availability: "Available", Work_Mode: "Centre", Centre_ID: "DEL001", Remarks: "" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S2", Freelancer_ID: "FR1009", Availability: "Available", Work_Mode: "Centre", Centre_ID: "DEL001", Remarks: "" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S2", Freelancer_ID: "FR1010", Availability: "Not_Responded", Work_Mode: "Centre", Centre_ID: "DEL001", Remarks: "Awaiting confirmation" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S3", Freelancer_ID: "FR1001", Availability: "Available", Work_Mode: "Both", Centre_ID: "", Remarks: "Can supervise S3" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S3", Freelancer_ID: "FR1004", Availability: "Available", Work_Mode: "Both", Centre_ID: "DEL001", Remarks: "" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S3", Freelancer_ID: "FR1007", Availability: "Unavailable", Work_Mode: "Online", Centre_ID: "", Remarks: "Clash with S1" },
-  ],
-  Supervisor_Selection: [
-    { Project_ID: "PR001", Supervisor_ID: "FR1001", Supervisor_Mode: "Both", Max_Team_Size: 10, Can_Work_As_Freelancer: "Yes", Supervisor_Status: "Active", Notes: "Can supervise S1/S3; not during overlapping S2" },
-    { Project_ID: "PR001", Supervisor_ID: "FR1004", Supervisor_Mode: "Centre", Max_Team_Size: 10, Can_Work_As_Freelancer: "No", Supervisor_Status: "Active", Notes: "Centre supervisor candidate" },
-    { Project_ID: "PR001", Supervisor_ID: "FR1007", Supervisor_Mode: "Online", Max_Team_Size: 10, Can_Work_As_Freelancer: "Yes", Supervisor_Status: "Active", Notes: "Online supervisor candidate" },
-  ],
-  Initial_Alignment: [
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Freelancer_ID: "FR1002", Supervisor_ID: "FR1001", Work_Mode: "Online", Centre_ID: "", Lock_Assignment: "Yes" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S1", Freelancer_ID: "FR1005", Supervisor_ID: "FR1001", Work_Mode: "Online", Centre_ID: "", Lock_Assignment: "No" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S2", Freelancer_ID: "FR1003", Supervisor_ID: "FR1004", Work_Mode: "Centre", Centre_ID: "DEL001", Lock_Assignment: "Yes" },
-    { Project_ID: "PR001", Work_Date: "2026-12-03", Slot_Code: "S3", Freelancer_ID: "FR1009", Supervisor_ID: "FR1004", Work_Mode: "Centre", Centre_ID: "DEL001", Lock_Assignment: "No" },
-  ],
-  Centre_Master: [
-    { Centre_ID: "DEL001", Centre_Name: "Delhi Centre 1", Address: "Sample address, Delhi, India", Status: "Active" },
-  ],
+const SAMPLE_ROW = {
+  Project_Code: "PROJECT001",
+  Project_Name: "Example Project",
+  Work_Date: "2026-12-03",
+  Slot_Code: "S1",
+  Slot_Name: "Morning",
+  Start_Time: "09:00",
+  End_Time: "12:00",
+  Drive_Timing: "09:00 AM - 12:00 PM",
+  Login_Time: "08:30",
+  Freelancer_Name: "Example Freelancer",
+  Freelancer_Email: "freelancer@example.com",
+  Freelancer_Phone: "9876543210",
+  Project_Login_ID: "project.login@example.com",
+  Supervisor_Name: "Example Supervisor",
+  Supervisor_Email: "supervisor@example.com",
+  Supervisor_Phone: "9876543211",
+  SME_Name: "Example SME",
+  Availability_Status: "Confirmed",
+  Availability_Reason: "",
+  Attendance_Status: "",
+  Replacement_For_Email: "",
+  Notes: "Example row only: replace or delete before upload",
 };
 
-/** Download the Phase 1 alignment workbook with sample data. */
+/** Download the standard Phase 1 alignment workbook. */
 export function downloadAlignmentTemplate() {
   const wb = XLSX.utils.book_new();
-  const readMe = XLSX.utils.aoa_to_sheet([["Section", "Detail"], ...READ_ME_ROWS]);
-  XLSX.utils.book_append_sheet(wb, readMe, "00_Read_Me");
-  ALIGNMENT_SHEETS.forEach(({ sheet, columns }) => {
-    const rows = SAMPLE[sheet] || [];
-    const ws = XLSX.utils.json_to_sheet(rows, { header: columns });
-    XLSX.utils.book_append_sheet(wb, ws, sheet);
-  });
-  XLSX.writeFile(wb, "SaberTechs_Phase1_Alignment_Template.xlsx");
+
+  const data = XLSX.utils.json_to_sheet([SAMPLE_ROW], { header: ALIGNMENT_COLUMNS });
+  data["!cols"] = ALIGNMENT_COLUMNS.map((col) => ({ wch: Math.max(col.length + 2, 16) }));
+  XLSX.utils.book_append_sheet(wb, data, ALIGNMENT_SHEET);
+
+  const readMe = XLSX.utils.aoa_to_sheet([
+    ["SaberTechs Phase 1 Standard Alignment Template", ""],
+    ...READ_ME_ROWS,
+  ]);
+  readMe["!cols"] = [{ wch: 24 }, { wch: 110 }];
+  XLSX.utils.book_append_sheet(wb, readMe, "Read_Me");
+
+  XLSX.writeFile(wb, "SaberTechs_Phase1_Standard_Alignment_Template.xlsx");
 }
 
-/** Read every alignment sheet out of an uploaded workbook. */
+/** Read the Alignment_Data sheet out of an uploaded workbook. */
 export async function parseAlignmentWorkbook(file) {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: "array", cellDates: true });
-  const out = {};
-  const missing = [];
-  ALIGNMENT_SHEETS.forEach(({ sheet }) => {
-    const ws = wb.Sheets[sheet];
-    if (!ws) {
-      missing.push(sheet);
-      out[sheet] = [];
-      return;
-    }
-    out[sheet] = XLSX.utils.sheet_to_json(ws, { defval: "", raw: true });
-  });
-  return { sheets: out, missing };
+  const ws = wb.Sheets[ALIGNMENT_SHEET];
+  if (!ws) return { rows: [], isStandard: false };
+  const rows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: true });
+  return { rows, isStandard: true };
 }
 
 // ── Normalizers ─────────────────────────────────────────────────────────────
 const text = (v) => String(v ?? "").trim();
+const lower = (v) => text(v).toLowerCase();
 const upper = (v) => text(v).toUpperCase();
-
-export function normalizeWorkMode(raw) {
-  const v = text(raw).toLowerCase().replace(/[\s_-]+/g, "");
-  if (["centre", "center", "centrebased", "centerbased"].includes(v)) return "centre";
-  if (v === "both") return "both";
-  if (v === "online") return "online";
-  return null;
-}
-
-export function normalizeAvailability(raw) {
-  const v = text(raw).toLowerCase().replace(/[\s-]+/g, "_");
-  if (v === "available") return "Available";
-  if (v === "unavailable") return "Unavailable";
-  if (["not_responded", "notresponded", "no_response", "pending"].includes(v)) return "Not_Responded";
-  return null;
-}
-
-export function normalizeStatus(raw) {
-  const v = text(raw).toLowerCase();
-  if (v === "active") return "Active";
-  if (v === "inactive") return "Inactive";
-  return null;
-}
-
-function yesNo(raw) {
-  const v = text(raw).toLowerCase();
-  if (["yes", "y", "true", "1"].includes(v)) return true;
-  if (["no", "n", "false", "0"].includes(v)) return false;
-  return null;
-}
+const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 function parseDate(value) {
   const res = parseSpreadsheetDate(value);
@@ -181,236 +124,220 @@ function parseTime(value) {
     const totalMinutes = Math.round(num * 24 * 60);
     return `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}`;
   }
-  const str = text(value);
-  const m = str.match(/^(\d{1,2}):(\d{2})/);
+  const m = text(value).match(/^(\d{1,2}):(\d{2})/);
   if (m) return `${m[1].padStart(2, "0")}:${m[2]}`;
   return null;
 }
 
-// ── Record builders ─────────────────────────────────────────────────────────
-// `refs` holds the ID sets available for cross-sheet validation (existing
-// records plus everything parsed from the same file).
-export function buildSlotRecords(rows) {
-  const records = [];
+function normalizeMobile(raw) {
+  let digits = text(raw).replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
+
+function normalizeAvailability(raw) {
+  const v = lower(raw).replace(/[\s_-]+/g, "");
+  if (!v) return null;
+  if (["confirmed", "available", "yes"].includes(v)) return "Available";
+  if (["notavailable", "unavailable", "no"].includes(v)) return "Unavailable";
+  if (["notresponded", "noresponse", "pending"].includes(v)) return "Not_Responded";
+  return "INVALID";
+}
+
+function normalizeAttendance(raw) {
+  const v = lower(raw).replace(/[\s_-]+/g, "");
+  if (!v) return null;
+  if (v === "present") return "present";
+  if (v === "absent") return "absent";
+  if (["halfday", "half"].includes(v)) return "half_day";
+  return "INVALID";
+}
+
+// ── Preview builder ─────────────────────────────────────────────────────────
+// Validates every row and turns the sheet into entity records without writing
+// anything, so an Admin can review before confirming the import.
+export function buildAlignmentPreview(rows) {
   const errors = [];
-  rows.forEach((row, idx) => {
-    const line = idx + 2;
-    const project_id = upper(row.Project_ID);
-    const work_date = parseDate(row.Work_Date);
-    const slot_code = upper(row.Slot_Code);
-    const work_mode = normalizeWorkMode(row.Work_Mode);
-    const problems = [];
-    if (!project_id) problems.push("Project_ID is required");
-    if (!work_date) problems.push("Work_Date is invalid or missing");
-    if (!slot_code) problems.push("Slot_Code is required");
-    if (!work_mode) problems.push("Work_Mode must be Online, Centre or Both");
-    if (problems.length) {
-      errors.push({ line, sheet: "Project_Slots", id: project_id || "—", problems });
+  const warnings = [];
+  const slots = new Map();
+  const freelancers = new Map();
+  const supervisors = new Map();
+  const availability = new Map();
+  const assignments = new Map();
+  const attendance = new Map();
+  const mappings = new Map();
+  const seen = new Set();
+
+  const addFreelancer = (id, name, email, mobile) => {
+    if (!id) return;
+    const existing = freelancers.get(id);
+    if (!existing) {
+      freelancers.set(id, {
+        freelancer_id: id,
+        full_name: name || email.split("@")[0] || id,
+        email,
+        mobile,
+        work_type: "online",
+        status: "Active",
+        record_key: id,
+      });
       return;
     }
-    records.push({
+    if (!existing.full_name && name) existing.full_name = name;
+    if (!existing.email && email) existing.email = email;
+    if (!existing.mobile && mobile) existing.mobile = mobile;
+  };
+
+  rows.forEach((row, idx) => {
+    const line = idx + 2;
+    const project_id = upper(row.Project_Code);
+    const work_date = parseDate(row.Work_Date);
+    const slot_code = upper(row.Slot_Code);
+    const supervisorEmail = lower(row.Supervisor_Email);
+    const freelancerEmail = lower(row.Freelancer_Email);
+    const phone = normalizeMobile(row.Freelancer_Phone);
+    const availabilityValue = normalizeAvailability(row.Availability_Status);
+    const attendanceValue = normalizeAttendance(row.Attendance_Status);
+    const replacementFor = lower(row.Replacement_For_Email);
+    const start_time = parseTime(row.Start_Time);
+    const end_time = parseTime(row.End_Time);
+    const login_time = parseTime(row.Login_Time);
+    const problems = [];
+
+    if (!project_id) problems.push("Project_Code is required");
+    if (!work_date) problems.push("Work_Date is invalid or missing");
+    if (!slot_code) problems.push("Slot_Code is required");
+    if (!supervisorEmail) problems.push("Supervisor_Email is required");
+    else if (!isEmail(supervisorEmail)) problems.push("Supervisor_Email is not a valid email");
+    if (!freelancerEmail && !phone) problems.push("Freelancer_Email or Freelancer_Phone is required");
+    if (freelancerEmail && !isEmail(freelancerEmail)) problems.push("Freelancer_Email is not a valid email");
+    if (phone && phone.length !== 10) problems.push("Freelancer_Phone must be a 10-digit number");
+    if (availabilityValue === "INVALID") problems.push("Availability_Status must be Confirmed, Not Available or Not Responded");
+    if (attendanceValue === "INVALID") problems.push("Attendance_Status must be Present, Absent or Half Day");
+    if (replacementFor && !isEmail(replacementFor)) problems.push("Replacement_For_Email is not a valid email");
+    if (text(row.Start_Time) && !start_time) problems.push("Start_Time must be HH:MM (24-hour)");
+    if (text(row.End_Time) && !end_time) problems.push("End_Time must be HH:MM (24-hour)");
+    if (text(row.Login_Time) && !login_time) problems.push("Login_Time must be HH:MM (24-hour)");
+
+    if (problems.length) {
+      errors.push({ line, id: freelancerEmail || phone || "—", problems });
+      return;
+    }
+
+    const freelancer_id = freelancerEmail || phone;
+    const record_key = `${project_id}|${work_date}|${slot_code}|${freelancer_id}`;
+
+    if (seen.has(record_key)) {
+      warnings.push({ line, message: `Duplicate row for ${freelancer_id} in ${project_id} / ${slot_code} — skipped` });
+      return;
+    }
+    seen.add(record_key);
+
+    // Slot (one record per project/date/slot).
+    const slotKey = `${project_id}|${work_date}|${slot_code}`;
+    if (!slots.has(slotKey)) {
+      slots.set(slotKey, {
+        project_id,
+        work_date,
+        slot_code,
+        slot_name: text(row.Slot_Name),
+        start_time: start_time || "",
+        end_time: end_time || "",
+        drive_timing: text(row.Drive_Timing),
+        login_time: login_time || "",
+        work_mode: "online",
+        record_key: slotKey,
+      });
+    }
+
+    // Freelancer and supervisor both live in the alignment freelancer master.
+    addFreelancer(freelancer_id, text(row.Freelancer_Name), freelancerEmail, phone);
+    addFreelancer(supervisorEmail, text(row.Supervisor_Name), supervisorEmail, normalizeMobile(row.Supervisor_Phone));
+
+    const supKey = `${project_id}|${supervisorEmail}`;
+    if (!supervisors.has(supKey)) {
+      supervisors.set(supKey, {
+        project_id,
+        supervisor_id: supervisorEmail,
+        supervisor_mode: "online",
+        supervisor_status: "Active",
+        record_key: supKey,
+      });
+    }
+
+    if (availabilityValue) {
+      availability.set(record_key, {
+        project_id,
+        work_date,
+        slot_code,
+        freelancer_id,
+        availability: availabilityValue,
+        work_mode: "online",
+        centre_id: "",
+        remarks: text(row.Availability_Reason),
+        record_key,
+      });
+    }
+
+    assignments.set(record_key, {
       project_id,
       work_date,
       slot_code,
-      slot_name: text(row.Slot_Name),
-      start_time: parseTime(row.Start_Time) || "",
-      end_time: parseTime(row.End_Time) || "",
-      work_mode,
-      record_key: `${project_id}|${work_date}|${slot_code}`,
-    });
-  });
-  return { records, errors };
-}
-
-export function buildFreelancerRecords(rows) {
-  const records = [];
-  const errors = [];
-  rows.forEach((row, idx) => {
-    const line = idx + 2;
-    const freelancer_id = upper(row.Freelancer_ID);
-    const work_type = normalizeWorkMode(row.Work_Type);
-    const status = normalizeStatus(row.Status) || "Active";
-    const problems = [];
-    if (!freelancer_id) problems.push("Freelancer_ID is required");
-    if (!text(row.Full_Name)) problems.push("Full_Name is required");
-    if (!work_type) problems.push("Work_Type must be Online, Centre or Both");
-    if (problems.length) {
-      errors.push({ line, sheet: "Freelancer_Master", id: freelancer_id || "—", problems });
-      return;
-    }
-    records.push({
       freelancer_id,
-      full_name: text(row.Full_Name),
-      email: text(row.Email).toLowerCase(),
-      mobile: text(row.Mobile).replace(/\D/g, "").slice(-10),
-      work_type,
-      default_centre_id: upper(row.Default_Centre_ID),
-      status,
-      record_key: freelancer_id,
-    });
-  });
-  return { records, errors };
-}
-
-export function buildAvailabilityRecords(rows, refs) {
-  const records = [];
-  const errors = [];
-  rows.forEach((row, idx) => {
-    const line = idx + 2;
-    const project_id = upper(row.Project_ID);
-    const work_date = parseDate(row.Work_Date);
-    const slot_code = upper(row.Slot_Code);
-    const freelancer_id = upper(row.Freelancer_ID);
-    const availability = normalizeAvailability(row.Availability);
-    const work_mode = normalizeWorkMode(row.Work_Mode);
-    const centre_id = upper(row.Centre_ID);
-    const problems = [];
-    if (!project_id) problems.push("Project_ID is required");
-    if (!work_date) problems.push("Work_Date is invalid or missing");
-    if (!slot_code) problems.push("Slot_Code is required");
-    if (!freelancer_id) problems.push("Freelancer_ID is required");
-    if (!availability) problems.push("Availability must be Available, Unavailable or Not_Responded");
-    if (!work_mode) problems.push("Work_Mode must be Online, Centre or Both");
-    if (freelancer_id && refs.freelancers && !refs.freelancers.has(freelancer_id)) {
-      problems.push(`Unknown Freelancer_ID ${freelancer_id}`);
-    }
-    if (project_id && work_date && slot_code && refs.slots && !refs.slots.has(`${project_id}|${work_date}|${slot_code}`)) {
-      problems.push(`No matching slot ${project_id}/${work_date}/${slot_code}`);
-    }
-    if (centre_id && refs.centres && !refs.centres.has(centre_id)) {
-      problems.push(`Unknown Centre_ID ${centre_id}`);
-    }
-    if (problems.length) {
-      errors.push({ line, sheet: "Availability", id: freelancer_id || "—", problems });
-      return;
-    }
-    records.push({
-      project_id,
-      work_date,
-      slot_code,
-      freelancer_id,
-      availability,
-      work_mode,
-      centre_id,
-      remarks: text(row.Remarks),
-      record_key: `${project_id}|${work_date}|${slot_code}|${freelancer_id}`,
-    });
-  });
-  return { records, errors };
-}
-
-export function buildSupervisorRecords(rows, refs) {
-  const records = [];
-  const errors = [];
-  rows.forEach((row, idx) => {
-    const line = idx + 2;
-    const project_id = upper(row.Project_ID);
-    const supervisor_id = upper(row.Supervisor_ID);
-    const supervisor_mode = normalizeWorkMode(row.Supervisor_Mode);
-    const canFreelance = yesNo(row.Can_Work_As_Freelancer);
-    const maxTeam = Number(row.Max_Team_Size);
-    const problems = [];
-    if (!project_id) problems.push("Project_ID is required");
-    if (!supervisor_id) problems.push("Supervisor_ID is required");
-    if (!supervisor_mode) problems.push("Supervisor_Mode must be Online, Centre or Both");
-    if (row.Max_Team_Size !== "" && (isNaN(maxTeam) || maxTeam <= 0)) problems.push("Max_Team_Size must be a positive number");
-    if (canFreelance === null) problems.push("Can_Work_As_Freelancer must be Yes or No");
-    if (supervisor_id && refs.freelancers && !refs.freelancers.has(supervisor_id)) {
-      problems.push(`Unknown Supervisor_ID ${supervisor_id}`);
-    }
-    if (problems.length) {
-      errors.push({ line, sheet: "Supervisor_Selection", id: supervisor_id || "—", problems });
-      return;
-    }
-    records.push({
-      project_id,
-      supervisor_id,
-      supervisor_mode,
-      max_team_size: isNaN(maxTeam) ? 0 : maxTeam,
-      can_work_as_freelancer: canFreelance === true,
-      supervisor_status: normalizeStatus(row.Supervisor_Status) || "Active",
+      supervisor_id: supervisorEmail,
+      work_mode: "online",
+      centre_id: "",
+      lock_assignment: false,
+      project_login_id: text(row.Project_Login_ID),
+      sme_name: text(row.SME_Name),
+      replacement_for_email: replacementFor,
       notes: text(row.Notes),
-      record_key: `${project_id}|${supervisor_id}`,
+      record_key,
     });
-  });
-  return { records, errors };
-}
 
-export function buildAssignmentRecords(rows, refs) {
-  const records = [];
-  const errors = [];
-  rows.forEach((row, idx) => {
-    const line = idx + 2;
-    const project_id = upper(row.Project_ID);
-    const work_date = parseDate(row.Work_Date);
-    const slot_code = upper(row.Slot_Code);
-    const freelancer_id = upper(row.Freelancer_ID);
-    // Supervisor is predefined per project — a blank cell inherits it.
-    const providedSupervisor = upper(row.Supervisor_ID);
-    const predefined = refs.predefinedSupervisor?.[project_id];
-    const supervisor_id =
-      providedSupervisor || (predefined && predefined !== "__multiple__" ? predefined : "");
-    const work_mode = normalizeWorkMode(row.Work_Mode);
-    const centre_id = upper(row.Centre_ID);
-    const locked = yesNo(row.Lock_Assignment);
-    const problems = [];
-    if (!project_id) problems.push("Project_ID is required");
-    if (!supervisor_id) {
-      problems.push("Supervisor_ID is required (project has no single predefined supervisor)");
+    if (attendanceValue) {
+      attendance.set(record_key, {
+        project_id,
+        work_date,
+        slot_code,
+        freelancer_id,
+        freelancer_name: text(row.Freelancer_Name) || freelancer_id,
+        freelancer_email: freelancerEmail,
+        supervisor_id: supervisorEmail,
+        supervisor_email: supervisorEmail,
+        status: attendanceValue,
+        marked_by: "Excel import",
+        marked_at: new Date().toISOString(),
+        notes: text(row.Notes),
+        record_key,
+      });
     }
-    if (!work_date) problems.push("Work_Date is invalid or missing");
-    if (!slot_code) problems.push("Slot_Code is required");
-    if (!freelancer_id) problems.push("Freelancer_ID is required");
-    if (!work_mode) problems.push("Work_Mode must be Online, Centre or Both");
-    if (locked === null) problems.push("Lock_Assignment must be Yes or No");
-    if (freelancer_id && refs.freelancers && !refs.freelancers.has(freelancer_id)) {
-      problems.push(`Unknown Freelancer_ID ${freelancer_id}`);
-    }
-    if (supervisor_id && refs.supervisors && !refs.supervisors.has(`${project_id}|${supervisor_id}`)) {
-      problems.push(`Supervisor ${supervisor_id} is not selected for ${project_id}`);
-    }
-    if (centre_id && refs.centres && !refs.centres.has(centre_id)) {
-      problems.push(`Unknown Centre_ID ${centre_id}`);
-    }
-    if (problems.length) {
-      errors.push({ line, sheet: "Initial_Alignment", id: freelancer_id || "—", problems });
-      return;
-    }
-    records.push({
-      project_id,
-      work_date,
-      slot_code,
-      freelancer_id,
-      supervisor_id,
-      work_mode,
-      centre_id,
-      lock_assignment: locked === true,
-      record_key: `${project_id}|${work_date}|${slot_code}|${freelancer_id}`,
-    });
-  });
-  return { records, errors };
-}
 
-export function buildCentreRecords(rows) {
-  const records = [];
-  const errors = [];
-  rows.forEach((row, idx) => {
-    const line = idx + 2;
-    const centre_id = upper(row.Centre_ID);
-    const problems = [];
-    if (!centre_id) problems.push("Centre_ID is required");
-    if (!text(row.Centre_Name)) problems.push("Centre_Name is required");
-    if (problems.length) {
-      errors.push({ line, sheet: "Centre_Master", id: centre_id || "—", problems });
-      return;
+    const loginId = lower(row.Project_Login_ID);
+    if (loginId) {
+      const mapKey = `${project_id}|${loginId}`;
+      mappings.set(mapKey, {
+        freelancer_id: freelancer_id,
+        freelancer_name: text(row.Freelancer_Name) || freelancer_id,
+        project_id,
+        project_login_email: loginId,
+        account_status: "Active",
+        record_key: mapKey,
+      });
     }
-    records.push({
-      centre_id,
-      centre_name: text(row.Centre_Name),
-      address: text(row.Address),
-      status: normalizeStatus(row.Status) || "Active",
-      record_key: centre_id,
-    });
   });
-  return { records, errors };
+
+  return {
+    rowCount: rows.length,
+    slots: [...slots.values()],
+    freelancers: [...freelancers.values()],
+    supervisors: [...supervisors.values()],
+    availability: [...availability.values()],
+    assignments: [...assignments.values()],
+    attendance: [...attendance.values()],
+    mappings: [...mappings.values()],
+    errors,
+    warnings,
+  };
 }

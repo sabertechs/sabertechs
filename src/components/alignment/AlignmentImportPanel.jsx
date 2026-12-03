@@ -2,48 +2,64 @@ import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { AlertCircle, CheckCircle, Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle, Download, FileSpreadsheet, Loader2, Upload, X } from "lucide-react";
 import { fetchAllRecords } from "@/lib/paginatedFetch";
 import {
   downloadAlignmentTemplate,
   parseAlignmentWorkbook,
-  buildSlotRecords,
-  buildFreelancerRecords,
-  buildAvailabilityRecords,
-  buildSupervisorRecords,
-  buildAssignmentRecords,
-  buildCentreRecords,
+  buildAlignmentPreview,
 } from "@/lib/alignmentTemplate";
 
 const CHUNK = 200;
-// Ids are compared case-insensitively: sheets are upper-cased on read, while
-// existing records may hold lower-case ids (e.g. email-based freelancer ids).
-const upper = (v) => String(v ?? "").trim().toUpperCase();
 
 export default function AlignmentImportPanel({ onImported }) {
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(null);
   const [summary, setSummary] = useState(null);
-  const [errors, setErrors] = useState([]);
+  const [fileError, setFileError] = useState("");
 
-  const runImport = async (file) => {
-    setBusy(true);
+  const handleFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setFileError("");
     setSummary(null);
-    setErrors([]);
+    setBusy(true);
     try {
-      const { sheets, missing } = await parseAlignmentWorkbook(file);
+      const { rows, isStandard } = await parseAlignmentWorkbook(file);
+      if (!isStandard) {
+        setPreview(null);
+        setFileError("This is not the standard template. Download the template above and fill its Alignment_Data sheet.");
+        return;
+      }
+      if (!rows.length) {
+        setPreview(null);
+        setFileError("The Alignment_Data sheet has no rows to import.");
+        return;
+      }
+      setPreview(buildAlignmentPreview(rows));
+    } catch (err) {
+      setPreview(null);
+      setFileError(err?.message || "Could not read this workbook.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
-      // Existing keys per entity, so re-uploads never duplicate rows.
-      const [centres, freelancers, slots, supervisors, availability, assignments] = await Promise.all([
-        fetchAllRecords(base44.entities.CentreMaster),
+  const confirmImport = async () => {
+    if (!preview) return;
+    setBusy(true);
+    try {
+      const [freelancers, slots, supervisors, availability, assignments] = await Promise.all([
         fetchAllRecords(base44.entities.AlignmentFreelancer),
         fetchAllRecords(base44.entities.WorkSlot),
         fetchAllRecords(base44.entities.SlotSupervisor),
         fetchAllRecords(base44.entities.SlotAvailability),
         fetchAllRecords(base44.entities.SlotAssignment),
       ]);
+
       const keys = {
-        CentreMaster: new Set(centres.map((r) => r.record_key)),
         AlignmentFreelancer: new Set(freelancers.map((r) => r.record_key)),
         WorkSlot: new Set(slots.map((r) => r.record_key)),
         SlotSupervisor: new Set(supervisors.map((r) => r.record_key)),
@@ -51,13 +67,10 @@ export default function AlignmentImportPanel({ onImported }) {
         SlotAssignment: new Set(assignments.map((r) => r.record_key)),
       };
 
-      const allErrors = [];
       const result = {};
-
       const save = async (entity, records) => {
-        let created = 0;
-        let skipped = 0;
         const fresh = [];
+        let skipped = 0;
         records.forEach((rec) => {
           if (keys[entity].has(rec.record_key)) skipped += 1;
           else {
@@ -67,92 +80,49 @@ export default function AlignmentImportPanel({ onImported }) {
         });
         for (let i = 0; i < fresh.length; i += CHUNK) {
           await base44.entities[entity].bulkCreate(fresh.slice(i, i + CHUNK));
-          created += fresh.slice(i, i + CHUNK).length;
         }
-        result[entity] = { created, skipped };
+        result[entity] = { created: fresh.length, skipped };
       };
 
-      // 1. Centres and freelancers first — the other sheets reference them.
-      const centreBuild = buildCentreRecords(sheets.Centre_Master);
-      allErrors.push(...centreBuild.errors);
-      await save("CentreMaster", centreBuild.records);
+      await save("AlignmentFreelancer", preview.freelancers);
+      await save("WorkSlot", preview.slots);
+      await save("SlotSupervisor", preview.supervisors);
+      await save("SlotAvailability", preview.availability);
+      await save("SlotAssignment", preview.assignments);
 
-      const freelancerBuild = buildFreelancerRecords(sheets.Freelancer_Master);
-      allErrors.push(...freelancerBuild.errors);
-      await save("AlignmentFreelancer", freelancerBuild.records);
+      if (preview.attendance.length || preview.mappings.length) {
+        const res = await base44.functions.invoke("importAlignmentExtras", {
+          attendance: preview.attendance,
+          mappings: preview.mappings,
+        });
+        result.extras = res.data;
+      }
 
-      // 2. Slots, then supervisors.
-      const slotBuild = buildSlotRecords(sheets.Project_Slots);
-      allErrors.push(...slotBuild.errors);
-      await save("WorkSlot", slotBuild.records);
-
-      const refs = {
-        freelancers: new Set([
-          ...freelancers.map((r) => upper(r.freelancer_id)),
-          ...freelancerBuild.records.map((r) => r.freelancer_id),
-        ]),
-        centres: new Set([
-          ...centres.map((r) => upper(r.centre_id)),
-          ...centreBuild.records.map((r) => r.centre_id),
-        ]),
-        slots: new Set([
-          ...slots.map((r) => `${upper(r.project_id)}|${r.work_date}|${upper(r.slot_code)}`),
-          ...slotBuild.records.map((r) => r.record_key),
-        ]),
-      };
-
-      const supervisorBuild = buildSupervisorRecords(sheets.Supervisor_Selection, refs);
-      allErrors.push(...supervisorBuild.errors);
-      await save("SlotSupervisor", supervisorBuild.records);
-
-      // 3. Availability and alignment.
-      refs.supervisors = new Set([
-        ...supervisors.map((r) => `${upper(r.project_id)}|${upper(r.supervisor_id)}`),
-        ...supervisorBuild.records.map((r) => r.record_key),
-      ]);
-
-      // Predefined supervisor per project, used when an alignment row leaves
-      // Supervisor_ID blank. A project with several active supervisors is
-      // ambiguous ("__multiple__"), so those rows must name one explicitly.
-      const predefined = {};
-      const markPredefined = (projectId, supervisorId) => {
-        if (!projectId || !supervisorId) return;
-        if (!predefined[projectId]) predefined[projectId] = supervisorId;
-        else if (predefined[projectId] !== supervisorId) predefined[projectId] = "__multiple__";
-      };
-      supervisors
-        .filter((s) => s.supervisor_status !== "Inactive")
-        .forEach((s) => markPredefined(upper(s.project_id), upper(s.supervisor_id)));
-      supervisorBuild.records
-        .filter((s) => s.supervisor_status !== "Inactive")
-        .forEach((s) => markPredefined(s.project_id, s.supervisor_id));
-      refs.predefinedSupervisor = predefined;
-
-      const availabilityBuild = buildAvailabilityRecords(sheets.Availability, refs);
-      allErrors.push(...availabilityBuild.errors);
-      await save("SlotAvailability", availabilityBuild.records);
-
-      const assignmentBuild = buildAssignmentRecords(sheets.Initial_Alignment, refs);
-      allErrors.push(...assignmentBuild.errors);
-      await save("SlotAssignment", assignmentBuild.records);
-
-      setSummary({ result, missing });
-      setErrors(allErrors);
+      setSummary({ result, errors: preview.errors, warnings: preview.warnings });
+      setPreview(null);
       onImported?.();
+    } catch (err) {
+      setFileError(err?.response?.data?.error || err?.message || "Import failed.");
     } finally {
       setBusy(false);
     }
   };
 
-  const handleFile = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (file) runImport(file);
-  };
-
-  const rows = summary
+  const counts = preview
     ? [
-        { label: "Centres", value: summary.result.CentreMaster },
+        { label: "Rows", value: preview.rowCount },
+        { label: "Slots", value: preview.slots.length },
+        { label: "Freelancers", value: preview.freelancers.length },
+        { label: "Supervisors", value: preview.supervisors.length },
+        { label: "Availability", value: preview.availability.length },
+        { label: "Assignments", value: preview.assignments.length },
+        { label: "Attendance", value: preview.attendance.length },
+        { label: "Login mappings", value: preview.mappings.length },
+      ]
+    : [];
+
+  const saved = summary
+    ? [
         { label: "Freelancers", value: summary.result.AlignmentFreelancer },
         { label: "Slots", value: summary.result.WorkSlot },
         { label: "Supervisors", value: summary.result.SlotSupervisor },
@@ -168,17 +138,17 @@ export default function AlignmentImportPanel({ onImported }) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <FileSpreadsheet className="w-5 h-5 text-indigo-600" />
-              Phase 1 Alignment Template
+              Standard Alignment Template
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-slate-600">
-              The workbook has six data sheets: project slots, freelancer master, availability,
-              supervisor selection, initial alignment and centre master — plus a Read Me sheet.
+              One workbook, one data sheet. Each row is one freelancer assigned to one project slot,
+              with timing, project login, supervisor, availability and optional attendance.
             </p>
             <Button onClick={downloadAlignmentTemplate} className="w-full bg-indigo-600 hover:bg-indigo-700">
               <Download className="w-4 h-4 mr-2" />
-              Download Excel Template
+              Download Standard Template
             </Button>
           </CardContent>
         </Card>
@@ -192,23 +162,77 @@ export default function AlignmentImportPanel({ onImported }) {
           </CardHeader>
           <CardContent>
             <label className="block border-2 border-dashed border-slate-200 rounded-xl p-8 text-center hover:border-indigo-400 transition-colors cursor-pointer">
-              <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFile} disabled={busy} />
+              <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleFile} disabled={busy} />
               {busy ? (
                 <div className="space-y-2">
                   <Loader2 className="w-9 h-9 mx-auto text-indigo-500 animate-spin" />
-                  <p className="text-slate-600">Importing workbook...</p>
+                  <p className="text-slate-600">Reading workbook...</p>
                 </div>
               ) : (
                 <>
                   <FileSpreadsheet className="w-9 h-9 mx-auto text-slate-400 mb-2" />
                   <p className="text-slate-600 font-medium">Click to select the .xlsx file</p>
-                  <p className="text-slate-400 text-sm mt-1">Existing rows are skipped, never duplicated</p>
+                  <p className="text-slate-400 text-sm mt-1">Rows are validated first — nothing is saved until you confirm</p>
                 </>
               )}
             </label>
+            {fileError && <p className="text-sm text-red-600 mt-3">{fileError}</p>}
           </CardContent>
         </Card>
       </div>
+
+      {preview && (
+        <Card className="border-0 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Review before import</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {counts.map((c) => (
+                <div key={c.label} className="rounded-lg bg-slate-50 px-3 py-2">
+                  <p className="text-xs text-slate-500">{c.label}</p>
+                  <p className="text-lg font-semibold text-slate-800">{c.value}</p>
+                </div>
+              ))}
+            </div>
+
+            {preview.errors.length > 0 && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+                <p className="text-sm font-medium text-red-800 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4" />
+                  {preview.errors.length} row{preview.errors.length > 1 ? "s" : ""} will be skipped
+                </p>
+                <ul className="mt-2 space-y-1 text-xs text-red-700 max-h-48 overflow-y-auto">
+                  {preview.errors.slice(0, 40).map((err) => (
+                    <li key={`${err.line}-${err.id}`}>
+                      Line {err.line} ({err.id}): {err.problems.join("; ")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {preview.warnings.length > 0 && (
+              <ul className="space-y-1 text-xs text-amber-700">
+                {preview.warnings.slice(0, 20).map((w) => (
+                  <li key={`${w.line}-${w.message}`}>Line {w.line}: {w.message}</li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button onClick={confirmImport} disabled={busy} className="bg-green-600 hover:bg-green-700">
+                {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle className="w-4 h-4 mr-2" />}
+                Confirm import
+              </Button>
+              <Button variant="outline" onClick={() => setPreview(null)} disabled={busy}>
+                <X className="w-4 h-4 mr-2" />
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {summary && (
         <Card className="border-0 shadow-sm">
@@ -218,50 +242,21 @@ export default function AlignmentImportPanel({ onImported }) {
               Import Complete
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {rows.map((r) => (
-                <div key={r.label} className="bg-slate-50 rounded-lg p-3 text-center">
-                  <p className="text-lg font-bold text-slate-800">{r.value?.created ?? 0}</p>
-                  <p className="text-xs text-slate-600">{r.label} added</p>
-                  <p className="text-xs text-slate-400">{r.value?.skipped ?? 0} skipped</p>
+              {saved.map((row) => (
+                <div key={row.label} className="rounded-lg bg-slate-50 px-3 py-2">
+                  <p className="text-xs text-slate-500">{row.label}</p>
+                  <p className="text-sm font-semibold text-slate-800">
+                    {row.value.created} new
+                    {row.value.skipped > 0 && <span className="text-slate-500"> · {row.value.skipped} existing</span>}
+                  </p>
                 </div>
               ))}
             </div>
-            {summary.missing.length > 0 && (
-              <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
-                Sheets not found in the file: {summary.missing.join(", ")}
-              </p>
+            {summary.errors.length > 0 && (
+              <p className="text-xs text-red-600">{summary.errors.length} row(s) were skipped — see the review list above.</p>
             )}
-          </CardContent>
-        </Card>
-      )}
-
-      {errors.length > 0 && (
-        <Card className="border-0 shadow-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg text-red-600">
-              <AlertCircle className="w-5 h-5" />
-              Rejected Rows ({errors.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="max-h-72 overflow-y-auto space-y-2">
-              {errors.slice(0, 50).map((err, idx) => (
-                <div key={idx} className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <Badge variant="outline" className="text-red-600 border-red-300">
-                      {err.sheet} · line {err.line}
-                    </Badge>
-                    <span className="font-medium text-slate-800">{err.id}</span>
-                  </div>
-                  <p className="text-red-700 text-xs">{err.problems.join(", ")}</p>
-                </div>
-              ))}
-              {errors.length > 50 && (
-                <p className="text-center text-slate-500 text-sm py-2">... and {errors.length - 50} more</p>
-              )}
-            </div>
           </CardContent>
         </Card>
       )}

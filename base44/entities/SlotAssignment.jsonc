@@ -34,6 +34,22 @@
     "centre_id": {
       "type": "string"
     },
+    "project_login_id": {
+      "type": "string",
+      "description": "Project-specific login identifier used for OTP matching"
+    },
+    "sme_name": {
+      "type": "string",
+      "description": "Subject matter expert for the slot, if any"
+    },
+    "replacement_for_email": {
+      "type": "string",
+      "format": "email",
+      "description": "Original freelancer email when this row is a replacement"
+    },
+    "notes": {
+      "type": "string"
+    },
     "lock_assignment": {
       "type": "boolean",
       "default": false,
