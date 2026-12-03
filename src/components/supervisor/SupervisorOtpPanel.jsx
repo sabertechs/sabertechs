@@ -19,7 +19,13 @@ const istTime = (value) =>
       }).format(new Date(value))
     : "-";
 
+// OTP search is a temporary facility: it switches off on 22 December 2026 (IST).
+const OTP_SEARCH_EXPIRY = "2026-12-22";
+
+const istDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
 export default function SupervisorOtpPanel({ date }) {
+  const searchEnabled = istDate() < OTP_SEARCH_EXPIRY;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [term, setTerm] = useState("");
@@ -68,7 +74,9 @@ export default function SupervisorOtpPanel({ date }) {
               OTP Inbox
             </CardTitle>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Codes for your freelancers, or any login ID you search
+              {searchEnabled
+                ? "Codes for your freelancers, or any login ID you search"
+                : "Codes for your freelancers assigned today"}
             </p>
           </div>
           <Button
@@ -83,6 +91,7 @@ export default function SupervisorOtpPanel({ date }) {
           </Button>
         </div>
 
+        {searchEnabled && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -116,6 +125,7 @@ export default function SupervisorOtpPanel({ date }) {
             Search
           </Button>
         </form>
+        )}
       </CardHeader>
 
       <CardContent className="px-4 py-3">

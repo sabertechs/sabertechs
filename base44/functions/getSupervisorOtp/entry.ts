@@ -57,10 +57,13 @@ export default async function (req) {
     }
 
     const scoped = Boolean(supervisor);
+    // Direct OTP search is a temporary facility that switches off on 22 Dec 2026 (IST).
+    const searchEnabled =
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) < '2026-12-22';
     // Optional direct lookup: a supervisor can pull the latest OTP for any login
     // ID (e.g. a replacement freelancer added mid-slot who is not yet in the
     // assignment list).
-    const searchKey = String(body.search || '').trim().toLowerCase().split('@')[0];
+    const searchKey = searchEnabled ? String(body.search || '').trim().toLowerCase().split('@')[0] : '';
     // Search only the mailbox messages that mention this supervisor's login IDs,
     // so codes are still found when the inbox is busy.
     const loginQuery = loginMap.size
