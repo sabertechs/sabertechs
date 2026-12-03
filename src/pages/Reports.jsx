@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Users, Clock, Briefcase, DollarSign, BarChart2, History } from "lucide-react";
+import { FileText, Users, Clock, Briefcase, DollarSign, BarChart2, History, UserCheck } from "lucide-react";
 import AttendanceReport from "@/components/reports/AttendanceReport";
 import FreelancerReport from "@/components/reports/FreelancerReport";
 import ProjectReport from "@/components/reports/ProjectReport";
 import PayrollReport from "@/components/reports/PayrollReport";
 import EmployeeReport from "@/components/reports/EmployeeReport";
 import ActivityLogReport from "@/components/reports/ActivityLogReport";
+import SupervisorPerformanceReport from "@/components/reports/SupervisorPerformanceReport";
 
 const REPORT_TYPES = [
   {
@@ -58,6 +59,14 @@ const REPORT_TYPES = [
     color: "text-slate-700",
     bg: "bg-slate-100",
   },
+  {
+    id: "supervisor",
+    label: "Supervisor Performance",
+    description: "Per-supervisor attendance marked, present counts and freelancers still unmarked",
+    icon: UserCheck,
+    color: "text-teal-600",
+    bg: "bg-teal-50",
+  },
 ];
 
 export default function Reports() {
@@ -71,6 +80,7 @@ export default function Reports() {
       case "project": return <ProjectReport onBack={() => setActiveReport(null)} />;
       case "payroll": return <PayrollReport onBack={() => setActiveReport(null)} />;
       case "activity": return <ActivityLogReport onBack={() => setActiveReport(null)} />;
+      case "supervisor": return <SupervisorPerformanceReport onBack={() => setActiveReport(null)} />;
       default: return null;
     }
   };

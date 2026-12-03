@@ -345,12 +345,19 @@ export function buildAssignmentRecords(rows, refs) {
     const work_date = parseDate(row.Work_Date);
     const slot_code = upper(row.Slot_Code);
     const freelancer_id = upper(row.Freelancer_ID);
-    const supervisor_id = upper(row.Supervisor_ID);
+    // Supervisor is predefined per project — a blank cell inherits it.
+    const providedSupervisor = upper(row.Supervisor_ID);
+    const predefined = refs.predefinedSupervisor?.[project_id];
+    const supervisor_id =
+      providedSupervisor || (predefined && predefined !== "__multiple__" ? predefined : "");
     const work_mode = normalizeWorkMode(row.Work_Mode);
     const centre_id = upper(row.Centre_ID);
     const locked = yesNo(row.Lock_Assignment);
     const problems = [];
     if (!project_id) problems.push("Project_ID is required");
+    if (!supervisor_id) {
+      problems.push("Supervisor_ID is required (project has no single predefined supervisor)");
+    }
     if (!work_date) problems.push("Work_Date is invalid or missing");
     if (!slot_code) problems.push("Slot_Code is required");
     if (!freelancer_id) problems.push("Freelancer_ID is required");

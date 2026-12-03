@@ -17,6 +17,9 @@ import {
 } from "@/lib/alignmentTemplate";
 
 const CHUNK = 200;
+// Ids are compared case-insensitively: sheets are upper-cased on read, while
+// existing records may hold lower-case ids (e.g. email-based freelancer ids).
+const upper = (v) => String(v ?? "").trim().toUpperCase();
 
 export default function AlignmentImportPanel({ onImported }) {
   const [busy, setBusy] = useState(false);
@@ -85,15 +88,15 @@ export default function AlignmentImportPanel({ onImported }) {
 
       const refs = {
         freelancers: new Set([
-          ...freelancers.map((r) => r.freelancer_id),
+          ...freelancers.map((r) => upper(r.freelancer_id)),
           ...freelancerBuild.records.map((r) => r.freelancer_id),
         ]),
         centres: new Set([
-          ...centres.map((r) => r.centre_id),
+          ...centres.map((r) => upper(r.centre_id)),
           ...centreBuild.records.map((r) => r.centre_id),
         ]),
         slots: new Set([
-          ...slots.map((r) => r.record_key),
+          ...slots.map((r) => `${upper(r.project_id)}|${r.work_date}|${upper(r.slot_code)}`),
           ...slotBuild.records.map((r) => r.record_key),
         ]),
       };
@@ -104,9 +107,26 @@ export default function AlignmentImportPanel({ onImported }) {
 
       // 3. Availability and alignment.
       refs.supervisors = new Set([
-        ...supervisors.map((r) => r.record_key),
+        ...supervisors.map((r) => `${upper(r.project_id)}|${upper(r.supervisor_id)}`),
         ...supervisorBuild.records.map((r) => r.record_key),
       ]);
+
+      // Predefined supervisor per project, used when an alignment row leaves
+      // Supervisor_ID blank. A project with several active supervisors is
+      // ambiguous ("__multiple__"), so those rows must name one explicitly.
+      const predefined = {};
+      const markPredefined = (projectId, supervisorId) => {
+        if (!projectId || !supervisorId) return;
+        if (!predefined[projectId]) predefined[projectId] = supervisorId;
+        else if (predefined[projectId] !== supervisorId) predefined[projectId] = "__multiple__";
+      };
+      supervisors
+        .filter((s) => s.supervisor_status !== "Inactive")
+        .forEach((s) => markPredefined(upper(s.project_id), upper(s.supervisor_id)));
+      supervisorBuild.records
+        .filter((s) => s.supervisor_status !== "Inactive")
+        .forEach((s) => markPredefined(s.project_id, s.supervisor_id));
+      refs.predefinedSupervisor = predefined;
 
       const availabilityBuild = buildAvailabilityRecords(sheets.Availability, refs);
       allErrors.push(...availabilityBuild.errors);
