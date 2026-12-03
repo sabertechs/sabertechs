@@ -1,10 +1,23 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { KeyRound, Loader2, RefreshCw } from "lucide-react";
+
+// Mailbox timestamps are stored in UTC; supervisors work in IST.
+const istTime = (value, withSeconds = false) =>
+  value
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        ...(withSeconds ? { second: "2-digit" } : {}),
+        hour12: false,
+      }).format(new Date(value))
+    : "-";
 
 export default function SupervisorOtpPanel({ date }) {
   const [data, setData] = useState(null);
@@ -84,14 +97,14 @@ export default function SupervisorOtpPanel({ date }) {
                     {msg.otp}
                   </Badge>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    {msg.received_at ? format(new Date(msg.received_at), "d MMM, HH:mm") : "-"}
+                    {istTime(msg.received_at)}
                   </p>
                 </div>
               </div>
             ))}
             {data.checked_at && (
               <p className="text-[11px] text-slate-400">
-                Last read {format(new Date(data.checked_at), "d MMM, HH:mm:ss")}
+                Last read {istTime(data.checked_at, true)} IST
               </p>
             )}
           </div>

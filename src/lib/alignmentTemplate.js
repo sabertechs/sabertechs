@@ -117,7 +117,11 @@ function parseDate(value) {
 function parseTime(value) {
   if (value == null || value === "") return null;
   if (value instanceof Date) {
-    return `${String(value.getUTCHours()).padStart(2, "0")}:${String(value.getUTCMinutes()).padStart(2, "0")}`;
+    // Excel time cells are read into a Date built in the browser's local time,
+    // so the local clock values are the ones written in the sheet. Using UTC
+    // getters shifted every imported time by the browser's offset (IST 12:38
+    // became 07:08).
+    return `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`;
   }
   const num = Number(value);
   if (!isNaN(num) && num >= 0 && num < 1) {

@@ -7,9 +7,9 @@ const CHUNK = 200;
 
 /**
  * Saves a confirmed standard alignment import on behalf of an authorised
- * manager. Slots, freelancers, supervisors, availability and assignments are
- * created only when their record_key does not exist yet (nothing is silently
- * overwritten). Attendance and project login mappings are upserted.
+ * manager. Freelancers, supervisors, availability and assignments are created
+ * only when their record_key does not exist yet. Work slots, attendance and
+ * project login mappings are upserted (a corrected re-import updates them).
  */
 export default async function (req) {
   try {
@@ -68,7 +68,8 @@ export default async function (req) {
     const entities = base44.asServiceRole.entities;
     const result = {
       AlignmentFreelancer: await createMissing(entities.AlignmentFreelancer, payload.freelancers),
-      WorkSlot: await createMissing(entities.WorkSlot, payload.slots),
+      // Slots are upserted so a corrected re-import fixes slot timings.
+      WorkSlot: await upsert(entities.WorkSlot, payload.slots),
       SlotSupervisor: await createMissing(entities.SlotSupervisor, payload.supervisors),
       SlotAvailability: await createMissing(entities.SlotAvailability, payload.availability),
       SlotAssignment: await createMissing(entities.SlotAssignment, payload.assignments),
