@@ -145,6 +145,7 @@ export default function Layout({ children, currentPageName }) {
     // Freelancer self-service
     if (isFreelancerUser) {
       if (can('projects.view') && isModuleEnabled('projects')) items.push({ name: "Projects", icon: Briefcase, page: "FreelancerProjects" });
+      if (isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
       items.push({ name: "My Payslips", icon: FileText, page: "MyPayslips" });
       items.push({ name: "My Payroll", icon: DollarSign, page: "FreelancerPayrollView" });
       if (isModuleEnabled('company_feed')) items.push({ name: "Company Feed", icon: Newspaper, page: "CompanyFeed" });
@@ -182,6 +183,7 @@ export default function Layout({ children, currentPageName }) {
 
     // Operations
     if (can('attendance.team.view') && isModuleEnabled('attendance')) items.push({ name: "Attendance", icon: Clock, page: "AttendanceManagement" });
+    if (can('attendance.team.view') && isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
     if (can('payroll.employee.view') || can('payroll.employee.edit')) items.push({ name: "Payslips", icon: FileText, page: "PayslipManagement" });
     if (can('hr.bg_verification')) items.push({ name: "BG Verification", icon: ShieldCheck, page: "BackgroundVerification" });
     if (can('hr.api_verification')) items.push({ name: "API Verification", icon: ShieldCheck, page: "APIModule" });

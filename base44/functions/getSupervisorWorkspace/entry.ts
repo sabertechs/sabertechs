@@ -1,0 +1,123 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { fetchAll, istToday, resolveSupervisor } from '../../shared/supervisor.ts';
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const date = body.date || istToday();
+
+    const supervisor = await resolveSupervisor(base44, user);
+    if (!supervisor) {
+      return Response.json({
+        date,
+        supervisor: null,
+        slots: [],
+        stats: { total: 0, marked: 0, present: 0, absent: 0 },
+      });
+    }
+
+    const assignments = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {
+      work_date: date,
+      supervisor_id: supervisor.freelancer_id,
+    });
+
+    const [slots, marks, centres] = await Promise.all([
+      fetchAll(base44.asServiceRole.entities.WorkSlot, { work_date: date }),
+      fetchAll(base44.asServiceRole.entities.SlotAttendance, {
+        work_date: date,
+        supervisor_id: supervisor.freelancer_id,
+      }),
+      fetchAll(base44.asServiceRole.entities.CentreMaster, {}),
+    ]);
+
+    const freelancerIds = [...new Set(assignments.map((a) => a.freelancer_id).filter(Boolean))];
+    const projectIds = [...new Set(assignments.map((a) => a.project_id).filter(Boolean))];
+
+    const freelancers = freelancerIds.length
+      ? await fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, {
+          freelancer_id: { $in: freelancerIds },
+        })
+      : [];
+
+    const projectResults = await Promise.allSettled(
+      projectIds.map((id) => base44.asServiceRole.entities.Project.get(id))
+    );
+
+    const projectMap = new Map();
+    projectResults.forEach((result) => {
+      if (result.status === 'fulfilled' && result.value) {
+        projectMap.set(result.value.id, result.value.name);
+      }
+    });
+    const freelancerMap = new Map(freelancers.map((f) => [f.freelancer_id, f]));
+    const centreMap = new Map(centres.map((c) => [c.centre_id, c.centre_name]));
+    const slotMap = new Map(slots.map((s) => [`${s.project_id}|${s.slot_code}`, s]));
+    const markMap = new Map(marks.map((m) => [m.record_key, m]));
+
+    const grouped = new Map();
+    assignments.forEach((assignment) => {
+      const slotKey = `${assignment.project_id}|${assignment.slot_code}`;
+      if (!grouped.has(slotKey)) {
+        const workSlot = slotMap.get(slotKey) || {};
+        grouped.set(slotKey, {
+          project_id: assignment.project_id,
+          project_name: projectMap.get(assignment.project_id) || assignment.project_id,
+          slot_code: assignment.slot_code,
+          slot_name: workSlot.slot_name || assignment.slot_code,
+          start_time: workSlot.start_time || '',
+          end_time: workSlot.end_time || '',
+          work_mode: workSlot.work_mode || assignment.work_mode || '',
+          freelancers: [],
+        });
+      }
+
+      const recordKey = `${assignment.project_id}|${date}|${assignment.slot_code}|${assignment.freelancer_id}`;
+      const mark = markMap.get(recordKey);
+      const freelancer = freelancerMap.get(assignment.freelancer_id) || {};
+
+      grouped.get(slotKey).freelancers.push({
+        freelancer_id: assignment.freelancer_id,
+        full_name: freelancer.full_name || assignment.freelancer_id,
+        mobile: freelancer.mobile || '',
+        work_mode: assignment.work_mode || freelancer.work_type || '',
+        centre_id: assignment.centre_id || '',
+        centre_name: assignment.centre_id ? centreMap.get(assignment.centre_id) || assignment.centre_id : '',
+        status: mark?.status || null,
+        marked_at: mark?.marked_at || null,
+      });
+    });
+
+    const slotList = [...grouped.values()].sort((x, y) =>
+      (x.start_time || '').localeCompare(y.start_time || '')
+    );
+    slotList.forEach((slot) =>
+      slot.freelancers.sort((x, y) => x.full_name.localeCompare(y.full_name))
+    );
+
+    const everyone = slotList.flatMap((slot) => slot.freelancers);
+
+    return Response.json({
+      date,
+      supervisor: {
+        freelancer_id: supervisor.freelancer_id,
+        full_name: supervisor.full_name,
+        email: supervisor.email || user.email,
+      },
+      slots: slotList,
+      stats: {
+        total: everyone.length,
+        marked: everyone.filter((f) => f.status).length,
+        present: everyone.filter((f) => f.status === 'present').length,
+        absent: everyone.filter((f) => f.status === 'absent').length,
+      },
+    });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}

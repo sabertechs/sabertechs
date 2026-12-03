@@ -1,0 +1,99 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { format } from "date-fns";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { KeyRound, Loader2, RefreshCw } from "lucide-react";
+
+export default function SupervisorOtpPanel() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await base44.functions.invoke("getSupervisorOtp", { limit: 5 });
+      setData(res.data);
+    } catch (error) {
+      setData({ available: false, reason: "error", error: error.message });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <KeyRound className="w-4 h-4 text-indigo-600" />
+            OTP Inbox
+          </CardTitle>
+          <Button size="sm" variant="outline" disabled={loading} onClick={load}>
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {loading && !data && (
+          <p className="text-sm text-slate-500 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" /> Reading the OTP mailbox...
+          </p>
+        )}
+
+        {data && !data.available && (
+          <p className="text-sm text-amber-700">
+            {data.reason === "not_connected"
+              ? "The OTP mailbox is not connected for supervisor access yet — ask an admin to connect it in Settings → Mailboxes."
+              : data.error || "Could not read the OTP mailbox right now."}
+          </p>
+        )}
+
+        {data?.available && (
+          <div className="space-y-2">
+            {data.messages?.length === 0 && (
+              <p className="text-sm text-slate-500">Mailbox read OK — no messages found.</p>
+            )}
+            {data.messages?.map((msg) => (
+              <div
+                key={msg.id}
+                className="flex items-start justify-between gap-3 bg-slate-50 rounded-lg px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-700 truncate">
+                    {msg.subject || "(no subject)"}
+                  </p>
+                  <p className="text-xs text-slate-400 truncate">{msg.from}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  {msg.otp ? (
+                    <Badge className="bg-green-100 text-green-700 font-mono tracking-widest text-sm">
+                      {msg.otp}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-slate-400">
+                      no code
+                    </Badge>
+                  )}
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {msg.received_at ? format(new Date(msg.received_at), "d MMM, HH:mm") : "-"}
+                  </p>
+                </div>
+              </div>
+            ))}
+            {data.checked_at && (
+              <p className="text-[11px] text-slate-400">
+                Last read {format(new Date(data.checked_at), "d MMM, HH:mm:ss")}
+              </p>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
