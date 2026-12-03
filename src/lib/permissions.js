@@ -244,6 +244,7 @@ export const PAGE_PERMISSIONS = {
   // Attendance
   AttendanceManagement: ['attendance.team.view', 'attendance.team.edit'],
   MyAttendance: ['attendance.self.view', 'attendance.self.mark'],
+  SlotAttendanceOverview: ['attendance.team.view', 'alignment.view'],
   // Expenses
   ExpenseApproval: 'expenses.team.approve',
   MyExpenses: 'expenses.self.submit',

@@ -29,7 +29,8 @@ import {
   Briefcase,
   ClipboardList,
   BarChart2,
-  CalendarClock
+  CalendarClock,
+  CalendarCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -195,6 +196,7 @@ export default function Layout({ children, currentPageName }) {
 
     // Operations
     if (can('attendance.team.view') && isModuleEnabled('attendance')) items.push({ name: "Attendance", icon: Clock, page: "AttendanceManagement" });
+    if ((can('attendance.team.view') || can('alignment.view')) && isModuleEnabled('attendance')) items.push({ name: "Slot Attendance", icon: CalendarCheck, page: "SlotAttendanceOverview" });
     if (canSupervisorWorkspace && isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
     if (can('payroll.employee.view') || can('payroll.employee.edit')) items.push({ name: "Payslips", icon: FileText, page: "PayslipManagement" });
     if (can('hr.bg_verification')) items.push({ name: "BG Verification", icon: ShieldCheck, page: "BackgroundVerification" });

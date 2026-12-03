@@ -4,6 +4,7 @@ import Reports from './pages/Reports';
 import DesignationPermissions from './pages/DesignationPermissions';
 import WorkforceAlignment from './pages/WorkforceAlignment';
 import SupervisorWorkspace from './pages/SupervisorWorkspace';
+import SlotAttendanceOverview from './pages/SlotAttendanceOverview';
 
 import FreelancerPayrollView from './pages/FreelancerPayrollView';
 import AdminPayrollView from './pages/AdminPayrollView';
@@ -83,6 +84,7 @@ const AuthenticatedApp = () => {
         <Route path="/Reports" element={<LayoutWrapper currentPageName="Reports"><Reports /></LayoutWrapper>} />
         <Route path="/WorkforceAlignment" element={<LayoutWrapper currentPageName="WorkforceAlignment"><WorkforceAlignment /></LayoutWrapper>} />
         <Route path="/SupervisorWorkspace" element={<LayoutWrapper currentPageName="SupervisorWorkspace"><SupervisorWorkspace /></LayoutWrapper>} />
+        <Route path="/SlotAttendanceOverview" element={<LayoutWrapper currentPageName="SlotAttendanceOverview"><SlotAttendanceOverview /></LayoutWrapper>} />
         <Route path="/DesignationPermissions" element={<LayoutWrapper currentPageName="DesignationPermissions"><DesignationPermissions /></LayoutWrapper>} />
       </Route>
 
