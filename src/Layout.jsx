@@ -160,7 +160,7 @@ export default function Layout({ children, currentPageName }) {
     if (isFreelancerUser) {
       if (can('projects.view') && isModuleEnabled('projects')) items.push({ name: "Projects", icon: Briefcase, page: "FreelancerProjects" });
       if (canSupervisorWorkspace && isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
-      if (canSupervisorWorkspace && isModuleEnabled('attendance')) items.push({ name: "OTP Search", icon: KeyRound, page: "OtpSearch" });
+      items.push({ name: "OTP Search", icon: KeyRound, page: "OtpSearch" });
       items.push({ name: "My Payslips", icon: FileText, page: "MyPayslips" });
       items.push({ name: "My Payroll", icon: DollarSign, page: "FreelancerPayrollView" });
       if (isModuleEnabled('company_feed')) items.push({ name: "Company Feed", icon: Newspaper, page: "CompanyFeed" });
@@ -200,7 +200,7 @@ export default function Layout({ children, currentPageName }) {
     if (can('attendance.team.view') && isModuleEnabled('attendance')) items.push({ name: "Attendance", icon: Clock, page: "AttendanceManagement" });
     if ((can('attendance.team.view') || can('alignment.view')) && isModuleEnabled('attendance')) items.push({ name: "Slot Attendance", icon: CalendarCheck, page: "SlotAttendanceOverview" });
     if (canSupervisorWorkspace && isModuleEnabled('attendance')) items.push({ name: "Supervisor Workspace", icon: CalendarClock, page: "SupervisorWorkspace" });
-    if (canSupervisorWorkspace && isModuleEnabled('attendance')) items.push({ name: "OTP Search", icon: KeyRound, page: "OtpSearch" });
+    items.push({ name: "OTP Search", icon: KeyRound, page: "OtpSearch" });
     if (can('payroll.employee.view') || can('payroll.employee.edit')) items.push({ name: "Payslips", icon: FileText, page: "PayslipManagement" });
     if (can('hr.bg_verification')) items.push({ name: "BG Verification", icon: ShieldCheck, page: "BackgroundVerification" });
     if (can('hr.api_verification')) items.push({ name: "API Verification", icon: ShieldCheck, page: "APIModule" });
@@ -282,7 +282,7 @@ export default function Layout({ children, currentPageName }) {
   // URL. Uses the same central resolver (can) as the sidebar.
   // Supervisor Workspace: only admin-selected supervisors (or an explicit
   // designation permission) may open it, whatever their designation is.
-  if ((currentPageName === 'SupervisorWorkspace' || currentPageName === 'OtpSearch') && !canSupervisorWorkspace) {
+  if (currentPageName === 'SupervisorWorkspace' && !canSupervisorWorkspace) {
     return <Navigate to={createPageUrl(getDesignationDashboard(user, perms))} replace />;
   }
 

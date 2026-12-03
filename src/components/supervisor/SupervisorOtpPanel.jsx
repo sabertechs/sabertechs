@@ -75,7 +75,7 @@ export default function SupervisorOtpPanel({ date }) {
             </CardTitle>
             <p className="text-[11px] text-slate-400 mt-0.5">
               {searchEnabled
-                ? "Codes for your freelancers, or any login ID you search"
+                ? "Search any project login ID to see its latest OTP"
                 : "Codes for your freelancers assigned today"}
             </p>
           </div>
@@ -147,7 +147,9 @@ export default function SupervisorOtpPanel({ date }) {
           <div className="space-y-2">
             {noMatches ? (
               <p className="text-sm text-slate-500">
-                {activeSearch
+                {data.search_required
+                  ? "Search a project login ID above to see its OTP."
+                  : activeSearch
                   ? `No OTP received for "${activeSearch}" yet.`
                   : data.scoped && !data.mapped_count
                     ? "No login IDs are mapped to your freelancers for this date yet."

@@ -27,10 +27,6 @@ export default async function (req) {
     const privileged =
       Boolean(supervisor) || user?.role === 'admin' || (await can(base44, user, 'system.settings'));
 
-    if (!privileged) {
-      return Response.json({ error: 'Forbidden' }, { status: 403 });
-    }
-
     // login ID (lowercase) -> freelancer it belongs to
     const loginMap = new Map();
     if (supervisor) {
@@ -64,6 +60,18 @@ export default async function (req) {
     // ID (e.g. a replacement freelancer added mid-slot who is not yet in the
     // assignment list).
     const searchKey = searchEnabled ? String(body.search || '').trim().toLowerCase().split('@')[0] : '';
+    // Any signed-in user may look up one specific login ID; the unfiltered
+    // inbox stays limited to supervisors and privileged users.
+    if (!privileged && !searchKey) {
+      return Response.json({
+        available: true,
+        scoped: true,
+        search_required: true,
+        mapped_count: 0,
+        otp_found: false,
+        messages: [],
+      });
+    }
     // Search only the mailbox messages that mention this supervisor's login IDs,
     // so codes are still found when the inbox is busy.
     const loginQuery = loginMap.size
