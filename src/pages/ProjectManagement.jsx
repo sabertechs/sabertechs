@@ -206,8 +206,6 @@ export default function ProjectManagement() {
     if (!formData.end_date) newErrors.end_date = 'End date is required';
     if (!formData.application_start_date) newErrors.application_start_date = 'Application start date is required';
     if (!formData.application_end_date) newErrors.application_end_date = 'Application end date is required';
-    if (!formData.payout) newErrors.payout = 'Payout is required';
-    else if (isNaN(formData.payout) || parseFloat(formData.payout) <= 0) newErrors.payout = 'Payout must be a positive number';
     if (!formData.location?.trim()) newErrors.location = 'Location is required';
     if (!formData.description?.trim()) newErrors.description = 'Description is required';
     if (!formData.total_slots) newErrors.total_slots = 'Total requirement is required';
@@ -259,7 +257,7 @@ export default function ProjectManagement() {
       application_end_date: appEndDateTime,
       status: formData.status,
       priority: formData.priority,
-      payout: parseFloat(formData.payout),
+      payout: formData.payout ? parseFloat(formData.payout) : undefined,
       location: formData.location,
       description: formData.description,
       supervisor_name: formData.supervisor_name,
@@ -745,42 +743,22 @@ export default function ProjectManagement() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Payout (₹) *</Label>
-                <Input
-                  type="number"
-                  value={formData.payout}
-                  onChange={(e) => {
-                    setFormData({ ...formData, payout: e.target.value });
-                    if (errors.payout) setErrors({ ...errors, payout: null });
-                  }}
-                  placeholder="1000"
-                  className={errors.payout ? 'border-red-500' : ''}
-                />
-                {errors.payout && (
-                  <p className="text-red-500 text-xs flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" /> {errors.payout}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label>Location *</Label>
-                <Input
-                  value={formData.location}
-                  onChange={(e) => {
-                    setFormData({ ...formData, location: e.target.value });
-                    if (errors.location) setErrors({ ...errors, location: null });
-                  }}
-                  placeholder="Delhi NCR - Gurugram"
-                  className={errors.location ? 'border-red-500' : ''}
-                />
-                {errors.location && (
-                  <p className="text-red-500 text-xs flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" /> {errors.location}
-                  </p>
-                )}
-              </div>
+            <div className="space-y-2">
+              <Label>Location *</Label>
+              <Input
+                value={formData.location}
+                onChange={(e) => {
+                  setFormData({ ...formData, location: e.target.value });
+                  if (errors.location) setErrors({ ...errors, location: null });
+                }}
+                placeholder="Delhi NCR - Gurugram"
+                className={errors.location ? 'border-red-500' : ''}
+              />
+              {errors.location && (
+                <p className="text-red-500 text-xs flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" /> {errors.location}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">

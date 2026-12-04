@@ -58,7 +58,7 @@
     },
     "payout": {
       "type": "number",
-      "description": "Payout amount per freelancer"
+      "description": "Optional payout amount per freelancer. Currently not collected when creating a project."
     },
     "location": {
       "type": "string"
@@ -90,7 +90,6 @@
     "application_start_date",
     "application_end_date",
     "status",
-    "payout",
     "location",
     "description"
   ],
