@@ -131,16 +131,15 @@ export default async function (req) {
       .map((group) => ({ ...group, present_percent: pct(group.present, group.aligned) }))
       .sort((a, b) => b.aligned - a.aligned);
 
-    // Same attendance split, broken down per supervisor and project-slot.
+    // Same attendance split, broken down per SME and project-slot.
     const supSlotMap = new Map();
     assignments.forEach((row) => {
-      const id = row.supervisor_id || 'unassigned';
+      const id = (row.sme_name || '').trim() || 'No SME';
       const key = `${id}|${row.project_id}|${row.slot_code}`;
       if (!supSlotMap.has(key)) {
         const bucket = buckets.get(`${row.project_id}|${row.slot_code}`);
         supSlotMap.set(key, {
-          supervisor_id: id,
-          supervisor_name: names.get(id) || id,
+          sme_name: id,
           project_id: row.project_id,
           slot_code: row.slot_code,
           slot_name: bucket?.slot_name || '',
@@ -160,11 +159,11 @@ export default async function (req) {
       else group.not_marked += 1;
     });
 
-    const supervisorRows = [...supSlotMap.values()]
+    const smeRows = [...supSlotMap.values()]
       .map((group) => ({ ...group, present_percent: pct(group.present, group.aligned) }))
       .sort(
         (a, b) =>
-          a.supervisor_name.localeCompare(b.supervisor_name) ||
+          a.sme_name.localeCompare(b.sme_name) ||
           a.project_id.localeCompare(b.project_id) ||
           a.slot_code.localeCompare(b.slot_code)
       );
@@ -195,7 +194,7 @@ export default async function (req) {
     totals.present_percent = pct(totals.present, totals.aligned);
     totals.present_vs_available_percent = pct(totals.present, totals.available);
 
-    return Response.json({ work_date: workDate, rows, totals, supervisors, supervisor_rows: supervisorRows });
+    return Response.json({ work_date: workDate, rows, totals, supervisors, sme_rows: smeRows });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

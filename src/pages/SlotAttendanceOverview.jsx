@@ -10,7 +10,7 @@ import { Loader2, RefreshCw, CalendarCheck } from "lucide-react";
 import SlotOverviewCards from "@/components/attendance/SlotOverviewCards";
 import SlotBreakdownTable from "@/components/attendance/SlotBreakdownTable";
 import SupervisorRatioTable from "@/components/attendance/SupervisorRatioTable";
-import SupervisorBreakdownTable from "@/components/attendance/SupervisorBreakdownTable";
+import SmeBreakdownTable from "@/components/attendance/SmeBreakdownTable";
 
 export default function SlotAttendanceOverview() {
   const [workDate, setWorkDate] = useState(format(new Date(), "yyyy-MM-dd"));
@@ -27,7 +27,7 @@ export default function SlotAttendanceOverview() {
   const rows = data?.rows || [];
   const totals = data?.totals || {};
   const supervisors = data?.supervisors || [];
-  const supervisorRows = data?.supervisor_rows || [];
+  const smeRows = data?.sme_rows || [];
   const updatedAt = dataUpdatedAt ? format(new Date(dataUpdatedAt), "HH:mm:ss") : null;
 
   return (
@@ -80,7 +80,7 @@ export default function SlotAttendanceOverview() {
       ) : (
         <>
           <SlotBreakdownTable rows={rows} totals={totals} />
-          <SupervisorBreakdownTable rows={supervisorRows} />
+          <SmeBreakdownTable rows={smeRows} />
           <SupervisorRatioTable rows={supervisors} />
         </>
       )}

@@ -16,14 +16,14 @@ const sum = (rows) =>
     { aligned: 0, present: 0, absent: 0, half_day: 0, not_marked: 0 }
   );
 
-export default function SupervisorBreakdownTable({ rows }) {
+export default function SmeBreakdownTable({ rows }) {
   const groups = useMemo(() => {
     const map = new Map();
     rows.forEach((row) => {
-      if (!map.has(row.supervisor_id)) {
-        map.set(row.supervisor_id, { id: row.supervisor_id, name: row.supervisor_name, rows: [] });
+      if (!map.has(row.sme_name)) {
+        map.set(row.sme_name, { name: row.sme_name, rows: [] });
       }
-      map.get(row.supervisor_id).rows.push(row);
+      map.get(row.sme_name).rows.push(row);
     });
     return [...map.values()];
   }, [rows]);
@@ -31,19 +31,19 @@ export default function SupervisorBreakdownTable({ rows }) {
   return (
     <Card className="border-0 shadow-sm">
       <CardHeader>
-        <CardTitle className="text-base">Attendance breakup — supervisor wise</CardTitle>
+        <CardTitle className="text-base">Attendance breakup — SME wise</CardTitle>
       </CardHeader>
       <CardContent>
         {groups.length === 0 ? (
           <p className="text-sm text-slate-500 py-6 text-center">
-            No freelancer is aligned to a supervisor for this date.
+            No freelancer is aligned to an SME for this date.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-slate-500 border-b border-slate-200">
-                  <th className="py-2 pr-3 font-medium">Supervisor / Slot</th>
+                  <th className="py-2 pr-3 font-medium">SME / Slot</th>
                   <th className="py-2 pr-3 font-medium text-right">Aligned</th>
                   <th className="py-2 pr-3 font-medium text-right">Present</th>
                   <th className="py-2 pr-3 font-medium text-right">Absent</th>
@@ -56,16 +56,15 @@ export default function SupervisorBreakdownTable({ rows }) {
                 {groups.map((group) => {
                   const totals = sum(group.rows);
                   return (
-                    <React.Fragment key={group.id}>
+                    <React.Fragment key={group.name}>
                       <tr className="bg-slate-50">
-                        <td className="py-2 pr-3" colSpan={7}>
-                          <p className="font-semibold text-slate-800">{group.name}</p>
-                          <p className="text-xs text-slate-400">{group.id}</p>
+                        <td className="py-2 pr-3 font-semibold text-slate-800" colSpan={7}>
+                          {group.name}
                         </td>
                       </tr>
                       {group.rows.map((row) => (
                         <tr
-                          key={`${row.supervisor_id}|${row.project_id}|${row.slot_code}`}
+                          key={`${row.sme_name}|${row.project_id}|${row.slot_code}`}
                           className="border-b border-slate-100"
                         >
                           <td className="py-2 pr-3 pl-4">
@@ -101,7 +100,7 @@ export default function SupervisorBreakdownTable({ rows }) {
                         </tr>
                       ))}
                       <tr className="border-b-2 border-slate-200 text-xs font-semibold text-slate-700">
-                        <td className="py-1.5 pr-3 pl-4">Supervisor total</td>
+                        <td className="py-1.5 pr-3 pl-4">SME total</td>
                         <td className="py-1.5 pr-3 text-right">{totals.aligned}</td>
                         <td className="py-1.5 pr-3 text-right text-green-700">{totals.present}</td>
                         <td className="py-1.5 pr-3 text-right text-red-600">{totals.absent}</td>
