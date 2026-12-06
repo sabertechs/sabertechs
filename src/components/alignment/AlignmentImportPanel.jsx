@@ -11,6 +11,11 @@ import {
 
 const IMPORT_BATCH = 150;
 
+const fmtDate = (v) => {
+  const [y, m, d] = String(v || "").slice(0, 10).split("-");
+  return y && m && d ? `${d}-${m}-${y}` : v;
+};
+
 const RESULT_ENTITIES = [
   "AlignmentFreelancer",
   "WorkSlot",
@@ -112,6 +117,14 @@ export default function AlignmentImportPanel({ onImported }) {
     }
   };
 
+  // What the importer actually read, so the date/time can be verified before saving.
+  const previewDates = preview
+    ? [...new Set(preview.slots.map((s) => s.work_date))].sort().map(fmtDate)
+    : [];
+  const previewTimings = preview
+    ? [...new Set(preview.slots.map((s) => [s.start_time, s.end_time].filter(Boolean).join("–")).filter(Boolean))]
+    : [];
+
   const counts = preview
     ? [
         { label: "Rows", value: preview.rowCount },
@@ -198,6 +211,14 @@ export default function AlignmentImportPanel({ onImported }) {
                   <p className="text-lg font-semibold text-slate-800">{c.value}</p>
                 </div>
               ))}
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              Work date{previewDates.length > 1 ? "s" : ""} read:{" "}
+              <span className="font-semibold text-slate-800">{previewDates.join(", ") || "—"}</span>
+              {previewTimings.length > 0 && (
+                <span className="text-slate-500"> · Slot timing {previewTimings.join(", ")}</span>
+              )}
             </div>
 
             {preview.errors.length > 0 && (

@@ -75,7 +75,8 @@ export interface ParseResult {
 export function parseSpreadsheetDate(value: unknown): ParseResult {
   if (value == null || value === '') return { ok: false, error: 'empty value' };
   if (value instanceof Date && !isNaN(value.getTime())) {
-    return { ok: true, value: buildDate(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate()) };
+    // Workbook clock: local getters return the date as written in Excel.
+    return { ok: true, value: buildDate(value.getFullYear(), value.getMonth() + 1, value.getDate()) };
   }
   const num = Number(value);
   if (!isNaN(num) && num > 1000 && String(value).trim() !== '') {
@@ -116,9 +117,16 @@ export function parseSpreadsheetDate(value: unknown): ParseResult {
     return { ok: true, value: buildDate(+m[1], +m[2], +m[3]) };
   }
 
+  // Date carrying a time part — keep the calendar date as written.
+  const datePart = str.split(/[T\s]/)[0];
+  if (datePart && datePart !== str) {
+    const only = parseSpreadsheetDate(datePart);
+    if (only.ok) return only;
+  }
+
   const dt = new Date(str);
   if (!isNaN(dt.getTime())) {
-    return { ok: true, value: buildDate(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()) };
+    return { ok: true, value: buildDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()) };
   }
   return { ok: false, error: `unrecognized date "${str}"` };
 }
@@ -130,8 +138,8 @@ export function parseSpreadsheetDateTime(value: unknown): ParseResult {
     return {
       ok: true,
       value: buildDateTime(
-        value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate(),
-        value.getUTCHours(), value.getUTCMinutes(), value.getUTCSeconds()
+        value.getFullYear(), value.getMonth() + 1, value.getDate(),
+        value.getHours(), value.getMinutes(), value.getSeconds()
       ),
     };
   }

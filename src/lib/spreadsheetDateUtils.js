@@ -85,7 +85,10 @@ function parseTimeString(timeStr) {
 export function parseSpreadsheetDate(value) {
   if (value == null || value === '') return { ok: false, error: 'empty value' };
   if (value instanceof Date && !isNaN(value.getTime())) {
-    return { ok: true, value: buildDate(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate()) };
+    // Workbook clock: a date cell read with cellDates is built from the sheet's
+    // own values, so the local clock is the date as written in Excel. UTC
+    // getters rolled it back a day for IST users.
+    return { ok: true, value: buildDate(value.getFullYear(), value.getMonth() + 1, value.getDate()) };
   }
   const num = Number(value);
   // Excel serial date — days since 1899-12-30 (>1000 avoids confusing with a year)
@@ -130,10 +133,18 @@ export function parseSpreadsheetDate(value) {
     return { ok: true, value: buildDate(+m[1], +m[2], +m[3]) };
   }
 
+  // Date carrying a time part ("2026-12-06 00:00:00", "06-12-2026 09:00") —
+  // keep the calendar date exactly as written, never the UTC instant.
+  const datePart = str.split(/[T\s]/)[0];
+  if (datePart && datePart !== str) {
+    const only = parseSpreadsheetDate(datePart);
+    if (only.ok) return only;
+  }
+
   // Fallback: Date parse for unusual but valid strings (e.g. "March 5, 2026")
   const dt = new Date(str);
   if (!isNaN(dt.getTime())) {
-    return { ok: true, value: buildDate(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()) };
+    return { ok: true, value: buildDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()) };
   }
   return { ok: false, error: `unrecognized date "${str}"` };
 }
@@ -149,8 +160,8 @@ export function parseSpreadsheetDateTime(value) {
     return {
       ok: true,
       value: buildDateTime(
-        value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate(),
-        value.getUTCHours(), value.getUTCMinutes(), value.getUTCSeconds()
+        value.getFullYear(), value.getMonth() + 1, value.getDate(),
+        value.getHours(), value.getMinutes(), value.getSeconds()
       ),
     };
   }
