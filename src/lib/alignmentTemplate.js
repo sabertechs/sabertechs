@@ -36,6 +36,7 @@ export const READ_ME_ROWS = [
   ["Workbook structure", "Fill the Alignment_Data sheet. One row represents one freelancer assigned to one project slot."],
   ["Project identity", "Project_Code must be stable and consistent. Project_Name is the readable project/client name."],
   ["Slot identity", "Use S1, S2 or S3 in Slot_Code. Slot_Name can be Morning, Afternoon, Evening, etc."],
+  ["Date format", "Enter Work_Date as a normal calendar date (DD-MM-YYYY, for example 06-12-2026). The date you type is used exactly as written — it is never shifted to another day."],
   ["Timing", "Enter Start_Time, End_Time and Login_Time in 24-hour HH:MM format. Drive_Timing is an optional readable session window."],
   ["Freelancer identity", "Freelancer_Email and Freelancer_Phone are identity fields. At least one must be provided. If both are provided, use email as primary and phone as secondary validation. Do not invent a Freelancer_ID or Work_Type."],
   ["Phone format", "Enter a 10-digit mobile number. Format the cell as text if Excel removes leading digits."],
@@ -50,10 +51,17 @@ export const READ_ME_ROWS = [
   ["Current Phase 1 scope", "All freelancers are treated as online. Work_Type, Centre_Master and a separate Freelancer_ID are not required for this phase."],
 ];
 
+// Today's calendar date on the user's own clock (IST for our teams), so the
+// sample row never carries a stale date.
+const todayCalendar = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
+
 const SAMPLE_ROW = {
   Project_Code: "PROJECT001",
   Project_Name: "Example Project",
-  Work_Date: "2026-12-03",
+  Work_Date: todayCalendar(),
   Slot_Code: "S1",
   Slot_Name: "Morning",
   Start_Time: "09:00",
@@ -81,6 +89,12 @@ export function downloadAlignmentTemplate() {
 
   const data = XLSX.utils.json_to_sheet([SAMPLE_ROW], { header: ALIGNMENT_COLUMNS });
   data["!cols"] = ALIGNMENT_COLUMNS.map((col) => ({ wch: Math.max(col.length + 2, 16) }));
+
+  // Show the sample Work_Date as DD-MM-YYYY (06-12-2026). Written as text so
+  // the sample can never drift a day; the importer reads this format directly.
+  const workDateAddr = XLSX.utils.encode_cell({ r: 1, c: ALIGNMENT_COLUMNS.indexOf("Work_Date") });
+  const [y, m, d] = SAMPLE_ROW.Work_Date.split("-");
+  data[workDateAddr] = { t: "s", v: `${d}-${m}-${y}` };
   XLSX.utils.book_append_sheet(wb, data, ALIGNMENT_SHEET);
 
   const readMe = XLSX.utils.aoa_to_sheet([
