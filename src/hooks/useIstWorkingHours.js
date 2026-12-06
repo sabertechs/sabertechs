@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-// OTP search is only available during working hours: 07:00 to 19:00 IST.
+// OTP search is only available during working hours: 07:00 to 20:30 IST.
 const OPEN_MINUTES = 7 * 60;
-const CLOSE_MINUTES = 19 * 60;
+const CLOSE_MINUTES = 20 * 60 + 30;
 
 const istMinutesOfDay = (date) => {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -30,6 +30,6 @@ export default function useIstWorkingHours() {
 
   return {
     isOpen,
-    windowLabel: "07:00 AM – 07:00 PM IST",
+    windowLabel: "07:00 AM – 08:30 PM IST",
   };
 }
