@@ -21,7 +21,7 @@ export default function SlotAttendanceOverview() {
     queryFn: async () =>
       (await base44.functions.invoke("getSlotAttendanceOverview", { work_date: workDate })).data,
     enabled: !!workDate,
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
 
   const rows = data?.rows || [];
@@ -56,7 +56,7 @@ export default function SlotAttendanceOverview() {
               Slot and supervisor attendance for freelancers — separate from permanent employee attendance.
             </p>
             <p className="text-xs text-slate-400 pb-2">
-              Auto-refreshes every 30s{updatedAt ? ` · updated ${updatedAt}` : ""}
+              Auto-refreshes every 60s{updatedAt ? ` · updated ${updatedAt}` : ""}
             </p>
           </div>
         </CardContent>

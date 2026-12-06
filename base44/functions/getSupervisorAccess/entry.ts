@@ -15,8 +15,11 @@ export default async function (req) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const isAdmin =
+      String(user?.data?.designation || '').toLowerCase() === 'admin' || user?.role === 'admin';
     const supervisor = await resolveSupervisor(base44, user);
-    const smeAccess = await isSheetSme(base44, user, supervisor);
+    // Admins already see both workspaces; skip the heavy sheet scan for them.
+    const smeAccess = isAdmin ? true : await isSheetSme(base44, user, supervisor);
     if (!supervisor) {
       return Response.json({
         is_supervisor: smeAccess,

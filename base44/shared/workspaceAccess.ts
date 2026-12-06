@@ -24,7 +24,7 @@ export function isWorkspaceSme(user) {
  * workbook are written short ("Yoginder", "Mansi grover"), so a full name also
  * matches its leading word.
  */
-export function smeNameMatcher(user, supervisor) {
+export function smeKeys(user, supervisor) {
   const keys = [];
   const add = (value) => {
     const key = String(value || '').trim().toLowerCase();
@@ -34,6 +34,11 @@ export function smeNameMatcher(user, supervisor) {
   add(user?.full_name);
   add((supervisor?.email || '').split('@')[0]);
   add((user?.email || '').split('@')[0]);
+  return keys;
+}
+
+export function smeNameMatcher(user, supervisor) {
+  const keys = smeKeys(user, supervisor);
 
   return (smeName) => {
     const name = String(smeName || '').trim().toLowerCase();
@@ -53,8 +58,18 @@ export async function isSheetSme(base44, user, supervisor) {
 
   const matches = smeNameMatcher(user, supervisor);
 
-  const distinct = await base44.asServiceRole.entities.SlotAssignment.list({ distinct: 'sme_name' });
-  const names = Array.isArray(distinct?.items) ? distinct.items : [];
+  let names = [];
+  try {
+    const distinct = await base44.asServiceRole.entities.SlotAssignment.list({ distinct: 'sme_name' });
+    names = Array.isArray(distinct?.items) ? distinct.items : [];
+  } catch (error) {
+    // A distinct scan over a very large sheet can fail; fall back to an exact
+    // name lookup instead of failing the whole request.
+    const exact = await base44.asServiceRole.entities.SlotAssignment.filter({
+      sme_name: { $in: smeKeys(user, supervisor) },
+    });
+    return (exact || []).some((row) => matches(row.sme_name));
+  }
   if (names.length) return names.some((name) => matches(name));
 
   const assignments = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {});
