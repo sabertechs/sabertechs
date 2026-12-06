@@ -131,6 +131,44 @@ export default async function (req) {
       .map((group) => ({ ...group, present_percent: pct(group.present, group.aligned) }))
       .sort((a, b) => b.aligned - a.aligned);
 
+    // Same attendance split, broken down per supervisor and project-slot.
+    const supSlotMap = new Map();
+    assignments.forEach((row) => {
+      const id = row.supervisor_id || 'unassigned';
+      const key = `${id}|${row.project_id}|${row.slot_code}`;
+      if (!supSlotMap.has(key)) {
+        const bucket = buckets.get(`${row.project_id}|${row.slot_code}`);
+        supSlotMap.set(key, {
+          supervisor_id: id,
+          supervisor_name: names.get(id) || id,
+          project_id: row.project_id,
+          slot_code: row.slot_code,
+          slot_name: bucket?.slot_name || '',
+          start_time: bucket?.start_time || '',
+          end_time: bucket?.end_time || '',
+          aligned: 0,
+          present: 0,
+          absent: 0,
+          half_day: 0,
+          not_marked: 0,
+        });
+      }
+      const group = supSlotMap.get(key);
+      group.aligned += 1;
+      const status = markByKey.get(row.record_key);
+      if (status && MARKED.includes(status)) group[status] += 1;
+      else group.not_marked += 1;
+    });
+
+    const supervisorRows = [...supSlotMap.values()]
+      .map((group) => ({ ...group, present_percent: pct(group.present, group.aligned) }))
+      .sort(
+        (a, b) =>
+          a.supervisor_name.localeCompare(b.supervisor_name) ||
+          a.project_id.localeCompare(b.project_id) ||
+          a.slot_code.localeCompare(b.slot_code)
+      );
+
     const totals = rows.reduce(
       (acc, row) => ({
         requirement: acc.requirement + (row.requirement || 0),
@@ -157,7 +195,7 @@ export default async function (req) {
     totals.present_percent = pct(totals.present, totals.aligned);
     totals.present_vs_available_percent = pct(totals.present, totals.available);
 
-    return Response.json({ work_date: workDate, rows, totals, supervisors });
+    return Response.json({ work_date: workDate, rows, totals, supervisors, supervisor_rows: supervisorRows });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

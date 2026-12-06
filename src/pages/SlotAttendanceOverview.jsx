@@ -10,20 +10,25 @@ import { Loader2, RefreshCw, CalendarCheck } from "lucide-react";
 import SlotOverviewCards from "@/components/attendance/SlotOverviewCards";
 import SlotBreakdownTable from "@/components/attendance/SlotBreakdownTable";
 import SupervisorRatioTable from "@/components/attendance/SupervisorRatioTable";
+import SupervisorBreakdownTable from "@/components/attendance/SupervisorBreakdownTable";
 
 export default function SlotAttendanceOverview() {
   const [workDate, setWorkDate] = useState(format(new Date(), "yyyy-MM-dd"));
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  // Attendance is marked through the day, so the page keeps itself current.
+  const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["slot-attendance-overview", workDate],
     queryFn: async () =>
       (await base44.functions.invoke("getSlotAttendanceOverview", { work_date: workDate })).data,
     enabled: !!workDate,
+    refetchInterval: 30000,
   });
 
   const rows = data?.rows || [];
   const totals = data?.totals || {};
   const supervisors = data?.supervisors || [];
+  const supervisorRows = data?.supervisor_rows || [];
+  const updatedAt = dataUpdatedAt ? format(new Date(dataUpdatedAt), "HH:mm:ss") : null;
 
   return (
     <div className="space-y-4">
@@ -50,6 +55,9 @@ export default function SlotAttendanceOverview() {
             <p className="text-xs text-slate-500 pb-2">
               Slot and supervisor attendance for freelancers — separate from permanent employee attendance.
             </p>
+            <p className="text-xs text-slate-400 pb-2">
+              Auto-refreshes every 30s{updatedAt ? ` · updated ${updatedAt}` : ""}
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -72,6 +80,7 @@ export default function SlotAttendanceOverview() {
       ) : (
         <>
           <SlotBreakdownTable rows={rows} totals={totals} />
+          <SupervisorBreakdownTable rows={supervisorRows} />
           <SupervisorRatioTable rows={supervisors} />
         </>
       )}
