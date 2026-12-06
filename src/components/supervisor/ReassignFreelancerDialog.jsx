@@ -14,17 +14,24 @@ import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
-export default function ReassignSupervisorDialog({ open, onOpenChange, slot, freelancer, workDate, onDone }) {
+export default function ReassignFreelancerDialog({ open, onOpenChange, slot, workDate, onDone }) {
   const { toast } = useToast();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async () => {
     setError("");
-    const supervisorEmail = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supervisorEmail)) {
-      setError("Enter a valid supervisor email");
+    const freelancerName = name.trim();
+    const freelancerEmail = email.trim().toLowerCase();
+
+    if (!freelancerName) {
+      setError("Enter the freelancer name");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(freelancerEmail)) {
+      setError("Enter a valid freelancer email");
       return;
     }
 
@@ -34,19 +41,23 @@ export default function ReassignSupervisorDialog({ open, onOpenChange, slot, fre
         project_id: slot.project_id,
         work_date: workDate,
         slot_code: slot.slot_code,
-        freelancer_id: freelancer.freelancer_id,
-        supervisor_email: supervisorEmail,
+        freelancer_email: freelancerEmail,
+        freelancer_name: freelancerName,
       });
-      const name = res.data?.supervisor?.full_name || supervisorEmail;
+      const displayName = res.data?.freelancer?.full_name || freelancerName;
       toast({
-        title: "Freelancer reassigned",
-        description: `${freelancer.full_name} is now under ${name}`,
+        title: res.data?.already ? "Already in your list" : "Freelancer reassigned to you",
+        description: `${displayName} is now aligned to ${slot.slot_name}`,
       });
+      setName("");
       setEmail("");
       onDone?.();
     } catch (err) {
       setError(
-        err?.response?.data?.error || err?.data?.error || err?.message || "Could not reassign the freelancer"
+        err?.response?.data?.error ||
+          err?.data?.error ||
+          err?.message ||
+          "Could not reassign the freelancer"
       );
     } finally {
       setSaving(false);
@@ -57,24 +68,32 @@ export default function ReassignSupervisorDialog({ open, onOpenChange, slot, fre
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Reassign freelancer</DialogTitle>
+          <DialogTitle>Reassign freelancer to you</DialogTitle>
           <DialogDescription>
-            {freelancer?.full_name} · {slot?.project_id} {slot?.slot_name} ({slot?.slot_code})
+            {slot?.project_id} · {slot?.slot_name} ({slot?.start_time}–{slot?.end_time})
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div>
-            <Label className="text-sm">New supervisor email</Label>
+            <Label className="text-sm">Freelancer name</Label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Full name"
+              autoFocus
+            />
+          </div>
+          <div>
+            <Label className="text-sm">Freelancer email</Label>
             <Input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="supervisor@example.com"
-              autoFocus
+              placeholder="name@example.com"
             />
             <p className="mt-1 text-xs text-slate-500">
-              The freelancer is moved to this supervisor and removed from the current one.
+              The freelancer is moved into this slot under you, replacing their current supervisor.
             </p>
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
@@ -86,7 +105,7 @@ export default function ReassignSupervisorDialog({ open, onOpenChange, slot, fre
           </Button>
           <Button onClick={handleSubmit} disabled={saving}>
             {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Reassign
+            Reassign to me
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -9,7 +9,7 @@ import SlotCard from "@/components/supervisor/SlotCard";
 import StatsStrip from "@/components/supervisor/StatsStrip";
 import SupervisorOtpPanel from "@/components/supervisor/SupervisorOtpPanel";
 import AddReplacementDialog from "@/components/supervisor/AddReplacementDialog";
-import ReassignSupervisorDialog from "@/components/supervisor/ReassignSupervisorDialog";
+import ReassignFreelancerDialog from "@/components/supervisor/ReassignFreelancerDialog";
 
 const istToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -19,7 +19,7 @@ export default function SupervisorWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState(null);
   const [addSlot, setAddSlot] = useState(null);
-  const [reassignTarget, setReassignTarget] = useState(null);
+  const [reassignSlot, setReassignSlot] = useState(null);
   const slotRefs = useRef({});
 
   const load = useCallback(async () => {
@@ -172,7 +172,7 @@ export default function SupervisorWorkspace() {
                       slot={slot}
                       onMark={handleMark}
                       onAdd={() => setAddSlot(slot)}
-                      onReassign={(targetSlot, freelancer) => setReassignTarget({ slot: targetSlot, freelancer })}
+                      onReassign={setReassignSlot}
                       busyKey={busyKey}
                       isActive={data.active_slot_key === key}
                     />
@@ -200,18 +200,17 @@ export default function SupervisorWorkspace() {
         />
       )}
 
-      {reassignTarget && (
-        <ReassignSupervisorDialog
-          key={`${reassignTarget.slot.project_id}|${reassignTarget.slot.slot_code}|${reassignTarget.freelancer.freelancer_id}`}
-          open={!!reassignTarget}
+      {reassignSlot && (
+        <ReassignFreelancerDialog
+          key={`${reassignSlot.project_id}|${reassignSlot.slot_code}`}
+          open={!!reassignSlot}
           onOpenChange={(open) => {
-            if (!open) setReassignTarget(null);
+            if (!open) setReassignSlot(null);
           }}
-          slot={reassignTarget.slot}
-          freelancer={reassignTarget.freelancer}
+          slot={reassignSlot}
           workDate={data?.date}
           onDone={async () => {
-            setReassignTarget(null);
+            setReassignSlot(null);
             await load();
           }}
         />

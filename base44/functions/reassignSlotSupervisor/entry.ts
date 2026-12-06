@@ -4,10 +4,14 @@ import { fetchAll, resolveSupervisor } from '../../shared/supervisor.ts';
 const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 /**
- * Reassign a freelancer's slot assignment to a different supervisor by email.
- * The existing SlotAssignment is moved to the new supervisor (and any attendance
- * already marked follows them), so the freelancer leaves the old supervisor's
- * list and appears under the new one.
+ * Reassign a freelancer's slot assignment.
+ *
+ * Two modes:
+ *  - With a supervisor email: the existing assignment is moved to that
+ *    supervisor (admin, or the supervisor who currently owns it).
+ *  - With a freelancer email (supervisor adding a freelancer themselves): the
+ *    freelancer is matched (or created) in the alignment master and aligned to
+ *    the calling supervisor, replacing whoever they were under in that slot.
  */
 export default async function (req) {
   try {
@@ -18,15 +22,100 @@ export default async function (req) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { project_id, work_date, slot_code, freelancer_id } = body;
-    const newEmail = String(body.supervisor_email || '').trim().toLowerCase();
+    const { project_id, work_date, slot_code, freelancer_id, freelancer_name } = body;
 
-    if (!project_id || !work_date || !slot_code || !freelancer_id) {
+    if (!project_id || !work_date || !slot_code) {
       return Response.json(
-        { error: 'project_id, work_date, slot_code and freelancer_id are required' },
+        { error: 'project_id, work_date and slot_code are required' },
         { status: 400 }
       );
     }
+
+    const newEmail = String(body.supervisor_email || '').trim().toLowerCase();
+    const freelancerEmail = String(body.freelancer_email || '').trim().toLowerCase();
+    const selfMode = !freelancer_id;
+
+    // Mode 2: the calling supervisor takes this freelancer into their own slot.
+    if (selfMode) {
+      if (!isEmail(freelancerEmail)) {
+        return Response.json({ error: 'Enter a valid freelancer email' }, { status: 400 });
+      }
+
+      const supervisor = await resolveSupervisor(base44, user);
+      if (!supervisor?.freelancer_id) {
+        return Response.json({ error: 'You are not registered as a supervisor' }, { status: 403 });
+      }
+
+      const workSlots = await fetchAll(base44.asServiceRole.entities.WorkSlot, {
+        project_id,
+        work_date,
+        slot_code,
+      });
+      const workMode = workSlots[0]?.work_mode || 'both';
+
+      const master = await fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, {});
+      let freelancer =
+        master.find((row) => (row.email || '').toLowerCase() === freelancerEmail) ||
+        master.find((row) => String(row.freelancer_id || '').toLowerCase() === freelancerEmail) ||
+        null;
+
+      const name = String(freelancer_name || '').trim();
+      if (!freelancer) {
+        freelancer = await base44.asServiceRole.entities.AlignmentFreelancer.create({
+          freelancer_id: freelancerEmail,
+          full_name: name || freelancerEmail.split('@')[0],
+          email: freelancerEmail,
+          work_type: workMode,
+          status: 'Active',
+          record_key: freelancerEmail,
+        });
+      } else if (name && (!freelancer.full_name || freelancer.full_name === freelancerEmail.split('@')[0])) {
+        freelancer = await base44.asServiceRole.entities.AlignmentFreelancer.update(freelancer.id, {
+          full_name: name,
+        });
+      }
+
+      const record_key = `${project_id}|${work_date}|${slot_code}|${freelancer.freelancer_id}`;
+      const existing = await fetchAll(base44.asServiceRole.entities.SlotAssignment, { record_key });
+
+      if (existing.length) {
+        const current = existing[0];
+        if (current.supervisor_id === supervisor.freelancer_id) {
+          return Response.json({ assignment: current, freelancer, reassigned: false, already: true });
+        }
+
+        const assignment = await base44.asServiceRole.entities.SlotAssignment.update(current.id, {
+          supervisor_id: supervisor.freelancer_id,
+          lock_assignment: false,
+        });
+
+        const attendance = await fetchAll(base44.asServiceRole.entities.SlotAttendance, { record_key });
+        if (attendance.length) {
+          await base44.asServiceRole.entities.SlotAttendance.update(attendance[0].id, {
+            supervisor_id: supervisor.freelancer_id,
+            supervisor_email: (supervisor.email || user.email || '').toLowerCase(),
+          });
+        }
+
+        return Response.json({ assignment, freelancer, reassigned: true });
+      }
+
+      const assignment = await base44.asServiceRole.entities.SlotAssignment.create({
+        project_id,
+        work_date,
+        slot_code,
+        freelancer_id: freelancer.freelancer_id,
+        supervisor_id: supervisor.freelancer_id,
+        work_mode: workMode,
+        centre_id: '',
+        lock_assignment: false,
+        record_key,
+      });
+
+      return Response.json({ assignment, freelancer, reassigned: false, created: true });
+    }
+
+    // Mode 1: move the existing assignment to the supervisor with this email.
     if (!isEmail(newEmail)) {
       return Response.json({ error: 'Enter a valid supervisor email' }, { status: 400 });
     }

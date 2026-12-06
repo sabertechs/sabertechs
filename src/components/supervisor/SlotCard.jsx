@@ -46,10 +46,22 @@ export default function SlotCard({ slot, onMark, busyKey, onAdd, onReassign, isA
             <span className="text-xs tabular-nums text-slate-500">
               {marked}/{slot.freelancers.length} marked
             </span>
-            <Button size="sm" variant="outline" className="h-8 px-2" onClick={onAdd} title="Add replacement freelancer">
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              <span className="text-xs">Add</span>
-            </Button>
+            <div className="flex flex-col gap-1">
+              <Button size="sm" variant="outline" className="h-8 px-2" onClick={onAdd} title="Add replacement freelancer">
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                <span className="text-xs">Add</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 px-2 text-slate-600"
+                onClick={() => onReassign?.(slot)}
+                title="Reassign a freelancer to you"
+              >
+                <UserCog className="w-3.5 h-3.5 mr-1" />
+                <span className="text-xs">Reassign</span>
+              </Button>
+            </div>
           </div>
         </div>
       </CardHeader>
@@ -94,15 +106,6 @@ export default function SlotCard({ slot, onMark, busyKey, onAdd, onReassign, isA
                       </Button>
                     );
                   })}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 w-8 px-0 text-slate-500"
-                    title="Reassign to another supervisor"
-                    onClick={() => onReassign?.(slot, freelancer)}
-                  >
-                    <UserCog className="w-3.5 h-3.5" />
-                  </Button>
                 </div>
               </div>
             );
