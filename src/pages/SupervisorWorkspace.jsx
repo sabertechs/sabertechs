@@ -9,6 +9,7 @@ import SlotCard from "@/components/supervisor/SlotCard";
 import StatsStrip from "@/components/supervisor/StatsStrip";
 import SupervisorOtpPanel from "@/components/supervisor/SupervisorOtpPanel";
 import AddReplacementDialog from "@/components/supervisor/AddReplacementDialog";
+import ReassignSupervisorDialog from "@/components/supervisor/ReassignSupervisorDialog";
 
 const istToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -18,6 +19,7 @@ export default function SupervisorWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState(null);
   const [addSlot, setAddSlot] = useState(null);
+  const [reassignTarget, setReassignTarget] = useState(null);
   const slotRefs = useRef({});
 
   const load = useCallback(async () => {
@@ -170,6 +172,7 @@ export default function SupervisorWorkspace() {
                       slot={slot}
                       onMark={handleMark}
                       onAdd={() => setAddSlot(slot)}
+                      onReassign={(targetSlot, freelancer) => setReassignTarget({ slot: targetSlot, freelancer })}
                       busyKey={busyKey}
                       isActive={data.active_slot_key === key}
                     />
@@ -192,6 +195,23 @@ export default function SupervisorWorkspace() {
           workDate={data?.date}
           onAdded={async () => {
             setAddSlot(null);
+            await load();
+          }}
+        />
+      )}
+
+      {reassignTarget && (
+        <ReassignSupervisorDialog
+          key={`${reassignTarget.slot.project_id}|${reassignTarget.slot.slot_code}|${reassignTarget.freelancer.freelancer_id}`}
+          open={!!reassignTarget}
+          onOpenChange={(open) => {
+            if (!open) setReassignTarget(null);
+          }}
+          slot={reassignTarget.slot}
+          freelancer={reassignTarget.freelancer}
+          workDate={data?.date}
+          onDone={async () => {
+            setReassignTarget(null);
             await load();
           }}
         />

@@ -2,7 +2,7 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, UserCog } from "lucide-react";
 
 const STATUS_OPTIONS = [
   { value: "present", label: "Present", active: "bg-green-600 text-white hover:bg-green-700" },
@@ -10,7 +10,7 @@ const STATUS_OPTIONS = [
   { value: "absent", label: "Absent", active: "bg-red-600 text-white hover:bg-red-700" },
 ];
 
-export default function SlotCard({ slot, onMark, busyKey, onAdd, isActive }) {
+export default function SlotCard({ slot, onMark, busyKey, onAdd, onReassign, isActive }) {
   const marked = slot.freelancers.filter((f) => f.status).length;
 
   return (
@@ -94,6 +94,15 @@ export default function SlotCard({ slot, onMark, busyKey, onAdd, isActive }) {
                       </Button>
                     );
                   })}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 w-8 px-0 text-slate-500"
+                    title="Reassign to another supervisor"
+                    onClick={() => onReassign?.(slot, freelancer)}
+                  >
+                    <UserCog className="w-3.5 h-3.5" />
+                  </Button>
                 </div>
               </div>
             );
