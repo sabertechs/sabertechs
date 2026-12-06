@@ -101,6 +101,25 @@ export default async function (req) {
     const supervisorIds = [...new Set(mine.map((row) => row.supervisor_id).filter(Boolean))];
     const projectIds = [...new Set(mine.map((row) => row.project_id).filter(Boolean))];
 
+    // Proctor (freelancer) attendance marked by these supervisors in the same
+    // scope, so each supervisor row can show present / absent / not marked.
+    const proctorMarks = supervisorIds.length
+      ? await fetchAll(
+          base44.asServiceRole.entities.SlotAttendance,
+          { ...scopeFilter, supervisor_id: { $in: supervisorIds } },
+          40
+        )
+      : [];
+
+    const proctorMap = new Map();
+    proctorMarks.forEach((mark) => {
+      const key = `${mark.project_id}|${mark.slot_code}|${mark.supervisor_id || ''}`;
+      const entry = proctorMap.get(key) || { present: 0, absent: 0 };
+      if (mark.status === 'absent') entry.absent += 1;
+      else entry.present += 1;
+      proctorMap.set(key, entry);
+    });
+
     const supervisors = supervisorIds.length
       ? await fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, {
           freelancer_id: { $in: supervisorIds },
@@ -144,6 +163,16 @@ export default async function (req) {
         });
       }
       grouped.get(recordKey).freelancer_count += 1;
+    });
+
+    grouped.forEach((row) => {
+      const marks = proctorMap.get(`${row.project_id}|${row.slot_code}|${row.supervisor_id}`) || {
+        present: 0,
+        absent: 0,
+      };
+      row.proctor_present = marks.present;
+      row.proctor_absent = marks.absent;
+      row.proctor_not_marked = Math.max(0, row.freelancer_count - marks.present - marks.absent);
     });
 
     const rows = [...grouped.values()].sort(

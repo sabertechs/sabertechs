@@ -48,8 +48,21 @@ export default function SupervisorSlotCard({ slot, onMark, busyKey }) {
                 <p className="truncate text-sm font-medium text-slate-800">{row.supervisor_name}</p>
                 <p className="truncate text-xs text-slate-500">
                   {row.supervisor_email || row.supervisor_id}
-                  {row.freelancer_count ? ` · ${row.freelancer_count} freelancers` : ""}
                 </p>
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                    Proctors {row.freelancer_count || 0}
+                  </span>
+                  <span className="rounded bg-green-50 px-1.5 py-0.5 text-[10px] font-medium text-green-700">
+                    Present {row.proctor_present || 0}
+                  </span>
+                  <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-600">
+                    Absent {row.proctor_absent || 0}
+                  </span>
+                  <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-medium text-orange-600">
+                    Not marked {row.proctor_not_marked || 0}
+                  </span>
+                </div>
               </div>
               <div className="flex items-center gap-1.5">
                 <span
