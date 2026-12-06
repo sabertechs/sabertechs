@@ -30,7 +30,9 @@ export default async function (req) {
         sme_name: smeName,
         rows: [],
         supervisors: [],
-        stats: { total: 0, present: 0, absent: 0, not_marked: 0, supervisors: 0 },
+        note: null,
+        current_slot: null,
+        stats: { aligned: 0, present: 0, absent: 0, not_marked: 0, supervisors: 0 },
       });
     }
 
@@ -93,11 +95,56 @@ export default async function (req) {
       grouped.get(recordKey).freelancer_count += 1;
     });
 
-    const rows = [...grouped.values()].sort(
+    const allRows = [...grouped.values()].sort(
       (x, y) =>
         (x.start_time || '').localeCompare(y.start_time || '') ||
         x.supervisor_name.localeCompare(y.supervisor_name)
     );
+
+    // Live view: for today only the slot running right now is shown. Other
+    // dates show every slot of that date.
+    const isToday = date === istToday();
+    const nowTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
+    let rows = allRows;
+    let currentSlot = null;
+    let note = null;
+    if (isToday) {
+      const running = allRows.filter(
+        (row) => row.start_time && row.end_time && row.start_time <= nowTime && nowTime < row.end_time
+      );
+      rows = running;
+      let scope = running;
+      if (running.length === 0) {
+        // Nothing running: keep the latest slot that has started, so marking
+        // stays possible right after a slot ends.
+        const started = allRows.filter((row) => row.start_time && row.start_time <= nowTime);
+        const latestStart = started.reduce((acc, row) => (row.start_time > acc ? row.start_time : acc), '');
+        scope = latestStart ? started.filter((row) => row.start_time === latestStart) : [];
+        rows = scope;
+      }
+      if (scope.length > 0) {
+        const slot = scope[0];
+        currentSlot = {
+          slot_code: slot.slot_code,
+          slot_name: slot.slot_name,
+          start_time: slot.start_time,
+          end_time: slot.end_time,
+        };
+        const label = [slot.slot_code, slot.slot_name].filter(Boolean).join(' ');
+        note =
+          running.length > 0
+            ? `Current slot: ${label} (${slot.start_time}–${slot.end_time})`
+            : `Latest slot today: ${label} (${slot.start_time}–${slot.end_time})`;
+      } else {
+        note = 'No slot has started yet today.';
+      }
+    }
 
     const bySupervisor = new Map();
     rows.forEach((row) => {
@@ -121,7 +168,7 @@ export default async function (req) {
     });
 
     const stats = {
-      total: rows.length,
+      aligned: rows.length,
       present: rows.filter((row) => row.status === 'present').length,
       absent: rows.filter((row) => row.status === 'absent').length,
       not_marked: rows.filter((row) => !row.status).length,
@@ -132,6 +179,8 @@ export default async function (req) {
       authorized: true,
       date,
       sme_name: smeName,
+      note,
+      current_slot: currentSlot,
       rows,
       supervisors: [...bySupervisor.values()].sort((x, y) =>
         x.supervisor_name.localeCompare(y.supervisor_name)

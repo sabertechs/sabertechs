@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
-import { Loader2, RefreshCw, ShieldAlert } from "lucide-react";
+import { Clock, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import StatsStrip from "@/components/supervisor/StatsStrip";
+import SmeAttendanceRatio from "@/components/sme/SmeAttendanceRatio";
 import SupervisorBreakupTable from "@/components/sme/SupervisorBreakupTable";
 import SupervisorSlotCard from "@/components/sme/SupervisorSlotCard";
 
@@ -116,21 +116,21 @@ export default function SmeWorkspace() {
 
       {data?.authorized && (
         <>
-          <StatsStrip
-            stats={{
-              total: data.stats.total,
-              marked: data.stats.present + data.stats.absent,
-              present: data.stats.present,
-              absent: data.stats.absent,
-            }}
-          />
+          {data.note && (
+            <div className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{data.note}</span>
+            </div>
+          )}
+
+          <SmeAttendanceRatio stats={data.stats} />
 
           <SupervisorBreakupTable supervisors={data.supervisors || []} />
 
           {slots.length === 0 ? (
             <Card className="border-slate-200 shadow-none">
               <CardContent className="py-10 text-center text-sm text-slate-500">
-                No supervisors aligned to you on this date.
+                No supervisors aligned to you for this slot.
               </CardContent>
             </Card>
           ) : (
