@@ -20,6 +20,10 @@ export default function SupervisorWorkspace() {
   const [busyKey, setBusyKey] = useState(null);
   const [addSlot, setAddSlot] = useState(null);
   const [reassignSlot, setReassignSlot] = useState(null);
+  // Ended slots disappear from the list; a pending one can be brought back to
+  // finish marking attendance.
+  const [revealedSlots, setRevealedSlots] = useState({});
+  const [scrollTarget, setScrollTarget] = useState(null);
   const slotRefs = useRef({});
 
   const load = useCallback(async () => {
@@ -27,6 +31,17 @@ export default function SupervisorWorkspace() {
     try {
       const res = await base44.functions.invoke("getSupervisorWorkspace", { date });
       setData(res.data);
+      // Once an ended slot is fully marked it is no longer pending, so hide it again.
+      const pendingKeys = new Set(
+        (res.data?.pending_slots || []).map((p) => `${p.project_id}|${p.slot_code}`)
+      );
+      setRevealedSlots((prev) => {
+        const next = {};
+        Object.keys(prev).forEach((key) => {
+          if (pendingKeys.has(key)) next[key] = true;
+        });
+        return next;
+      });
     } finally {
       setLoading(false);
     }
@@ -50,6 +65,22 @@ export default function SupervisorWorkspace() {
     const node = slotRefs.current[key];
     if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [data?.active_slot_key]);
+
+  useEffect(() => {
+    if (!scrollTarget) return;
+    slotRefs.current[scrollTarget]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setScrollTarget(null);
+  }, [scrollTarget, revealedSlots]);
+
+  const revealSlot = (key) => {
+    setRevealedSlots((prev) => ({ ...prev, [key]: true }));
+    setScrollTarget(key);
+  };
+
+  const visibleSlots = (data?.slots || []).filter((slot) => {
+    const key = `${slot.project_id}|${slot.slot_code}`;
+    return slot.state !== "past" || !!revealedSlots[key];
+  });
 
   const handleMark = async (slot, freelancer, status) => {
     const key = `${slot.project_id}|${slot.slot_code}|${freelancer.freelancer_id}`;
@@ -116,32 +147,32 @@ export default function SupervisorWorkspace() {
           <StatsStrip stats={data.stats} />
 
           {data.pending_slots?.length > 0 && (
-            <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
-                <p className="text-xs leading-relaxed text-amber-900">
-                  <span className="font-medium">Previous slot not completed · </span>
-                  {data.pending_slots
-                    .map(
-                      (pending) =>
-                        `${pending.slot_name} (${pending.start_time}–${pending.end_time}) — ${pending.pending} not marked`
-                    )
-                    .join(" · ")}
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-600" />
+                <p className="text-xs font-medium text-amber-900">
+                  Attendance not marked for {data.pending_slots.length === 1 ? "an ended slot" : "ended slots"}
                 </p>
               </div>
-              <Button
-                size="sm"
-                className="h-8 bg-amber-600 text-xs hover:bg-amber-700"
-                onClick={() => {
-                  const first = data.pending_slots[0];
-                  slotRefs.current[`${first.project_id}|${first.slot_code}`]?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
-                  });
-                }}
-              >
-                Complete now
-              </Button>
+              <div className="mt-1.5 space-y-1">
+                {data.pending_slots.map((pending) => {
+                  const key = `${pending.project_id}|${pending.slot_code}`;
+                  return (
+                    <div key={key} className="flex items-center justify-between gap-2">
+                      <p className="truncate text-xs text-amber-900">
+                        {pending.slot_name} ({pending.start_time}–{pending.end_time}) · {pending.pending} not marked
+                      </p>
+                      <Button
+                        size="sm"
+                        className="h-7 shrink-0 bg-amber-600 px-2 text-xs hover:bg-amber-700"
+                        onClick={() => revealSlot(key)}
+                      >
+                        Complete
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -151,15 +182,17 @@ export default function SupervisorWorkspace() {
             </div>
 
             <div className="space-y-3 lg:col-span-2 lg:col-start-1 lg:row-start-1">
-              {data.slots.length === 0 && (
+              {visibleSlots.length === 0 && (
                 <Card className="border-slate-200 shadow-none">
                   <CardContent className="py-10 text-center text-sm text-slate-500">
-                    No slots assigned to you on this date.
+                    {data.slots.length === 0
+                      ? "No slots assigned to you on this date."
+                      : "All slots for this date are over."}
                   </CardContent>
                 </Card>
               )}
 
-              {data.slots.map((slot) => {
+              {visibleSlots.map((slot) => {
                 const key = `${slot.project_id}|${slot.slot_code}`;
                 return (
                   <div
