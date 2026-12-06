@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
 import { Clock, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
@@ -14,13 +14,19 @@ export default function SmeWorkspace() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState(null);
+  const inFlight = useRef(null);
 
   const load = useCallback(async () => {
+    // Never stack requests: the 60s refresh, a manual refresh and a reload
+    // after marking must not run the same call twice at once.
+    if (inFlight.current) return;
+    inFlight.current = base44.functions.invoke("getSmeWorkspace", { date });
     setLoading(true);
     try {
-      const res = await base44.functions.invoke("getSmeWorkspace", { date });
+      const res = await inFlight.current;
       setData(res.data);
     } finally {
+      inFlight.current = null;
       setLoading(false);
     }
   }, [date]);
@@ -45,6 +51,7 @@ export default function SmeWorkspace() {
         supervisor_id: row.supervisor_id,
         status,
       });
+      if (inFlight.current) await inFlight.current.catch(() => {});
       await load();
     } finally {
       setBusyKey(null);
