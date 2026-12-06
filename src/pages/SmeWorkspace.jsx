@@ -1,13 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { format } from "date-fns";
 import { Clock, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import SmeAttendanceRatio from "@/components/sme/SmeAttendanceRatio";
-import SupervisorBreakupTable from "@/components/sme/SupervisorBreakupTable";
-import SupervisorSlotCard from "@/components/sme/SupervisorSlotCard";
+import SupervisorRatioBreakup from "@/components/sme/SupervisorRatioBreakup";
 
 const istToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -36,26 +34,6 @@ export default function SmeWorkspace() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const slots = useMemo(() => {
-    const groups = new Map();
-    (data?.rows || []).forEach((row) => {
-      const key = `${row.project_id}|${row.slot_code}`;
-      if (!groups.has(key)) {
-        groups.set(key, {
-          project_id: row.project_id,
-          project_name: row.project_name,
-          slot_code: row.slot_code,
-          slot_name: row.slot_name,
-          start_time: row.start_time,
-          end_time: row.end_time,
-          supervisors: [],
-        });
-      }
-      groups.get(key).supervisors.push(row);
-    });
-    return [...groups.values()];
-  }, [data?.rows]);
-
   const handleMark = async (slot, row, status) => {
     const key = `${slot.project_id}|${slot.slot_code}|${row.supervisor_id}`;
     setBusyKey(key);
@@ -79,7 +57,7 @@ export default function SmeWorkspace() {
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-slate-800">SME Workspace</h2>
           <p className="truncate text-xs text-slate-500">
-            {data?.sme_name ? `${data.sme_name} · supervisor attendance` : "Supervisor attendance"}
+            {data?.sme_name ? `${data.sme_name} · proctor attendance` : "Proctor attendance"}
             {data?.date ? ` · ${format(new Date(`${data.date}T00:00:00`), "EEE, d MMM yyyy")}` : ""}
           </p>
         </div>
@@ -123,28 +101,11 @@ export default function SmeWorkspace() {
             </div>
           )}
 
-          <SmeAttendanceRatio stats={data.stats} />
-
-          <SupervisorBreakupTable supervisors={data.supervisors || []} />
-
-          {slots.length === 0 ? (
-            <Card className="border-slate-200 shadow-none">
-              <CardContent className="py-10 text-center text-sm text-slate-500">
-                No supervisors aligned to you for this slot.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {slots.map((slot) => (
-                <SupervisorSlotCard
-                  key={`${slot.project_id}|${slot.slot_code}`}
-                  slot={slot}
-                  onMark={handleMark}
-                  busyKey={busyKey}
-                />
-              ))}
-            </div>
-          )}
+          <SupervisorRatioBreakup
+            rows={data.supervisors || []}
+            onMark={handleMark}
+            busyKey={busyKey}
+          />
         </>
       )}
     </div>

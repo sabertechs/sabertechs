@@ -114,13 +114,14 @@ export default async function (req) {
     const proctorMap = new Map();
     proctorMarks.forEach((mark) => {
       const key = `${mark.project_id}|${mark.slot_code}|${mark.supervisor_id || ''}`;
-      const entry = proctorMap.get(key) || { present: 0, absent: 0 };
+      const entry = proctorMap.get(key) || { present: 0, absent: 0, half_day: 0 };
       if (mark.status === 'absent') entry.absent += 1;
+      else if (mark.status === 'half_day') entry.half_day += 1;
       else entry.present += 1;
       proctorMap.set(key, entry);
     });
 
-    const supervisors = supervisorIds.length
+    const supervisorProfiles = supervisorIds.length
       ? await fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, {
           freelancer_id: { $in: supervisorIds },
         })
@@ -136,7 +137,7 @@ export default async function (req) {
       }
     });
 
-    const supervisorMap = new Map(supervisors.map((s) => [s.freelancer_id, s]));
+    const supervisorMap = new Map(supervisorProfiles.map((s) => [s.freelancer_id, s]));
     const slotMap = new Map(slots.map((s) => [`${s.project_id}|${s.slot_code}`, s]));
     const markMap = new Map(marks.map((m) => [m.record_key, m]));
 
@@ -169,10 +170,15 @@ export default async function (req) {
       const marks = proctorMap.get(`${row.project_id}|${row.slot_code}|${row.supervisor_id}`) || {
         present: 0,
         absent: 0,
+        half_day: 0,
       };
       row.proctor_present = marks.present;
       row.proctor_absent = marks.absent;
-      row.proctor_not_marked = Math.max(0, row.freelancer_count - marks.present - marks.absent);
+      row.proctor_half_day = marks.half_day;
+      row.proctor_not_marked = Math.max(
+        0,
+        row.freelancer_count - marks.present - marks.absent - marks.half_day
+      );
     });
 
     const rows = [...grouped.values()].sort(
@@ -181,6 +187,9 @@ export default async function (req) {
         x.supervisor_name.localeCompare(y.supervisor_name)
     );
 
+    // Supervisor-wise proctor breakup: proctors aligned to the supervisor, and
+    // how many of them the supervisor marked present / absent / half day, plus
+    // the ones still unmarked.
     const bySupervisor = new Map();
     rows.forEach((row) => {
       const key = row.supervisor_id || row.supervisor_name;
@@ -189,26 +198,50 @@ export default async function (req) {
           supervisor_id: row.supervisor_id,
           supervisor_name: row.supervisor_name,
           supervisor_email: row.supervisor_email,
-          total: 0,
+          aligned: 0,
           present: 0,
           absent: 0,
+          half_day: 0,
           not_marked: 0,
+          present_percent: 0,
+          slots: [],
         });
       }
       const entry = bySupervisor.get(key);
-      entry.total += 1;
-      if (row.status === 'present') entry.present += 1;
-      else if (row.status === 'absent') entry.absent += 1;
-      else entry.not_marked += 1;
+      entry.aligned += row.freelancer_count || 0;
+      entry.present += row.proctor_present || 0;
+      entry.absent += row.proctor_absent || 0;
+      entry.half_day += row.proctor_half_day || 0;
+      entry.not_marked += row.proctor_not_marked || 0;
+      entry.slots.push({
+        project_id: row.project_id,
+        project_name: row.project_name,
+        slot_code: row.slot_code,
+        slot_name: row.slot_name,
+        status: row.status,
+      });
     });
 
-    const stats = {
-      aligned: rows.length,
-      present: rows.filter((row) => row.status === 'present').length,
-      absent: rows.filter((row) => row.status === 'absent').length,
-      not_marked: rows.filter((row) => !row.status).length,
-      supervisors: bySupervisor.size,
-    };
+    const supervisorRows = [...bySupervisor.values()]
+      .map((entry) => ({
+        ...entry,
+        present_percent: entry.aligned
+          ? Math.round((entry.present / entry.aligned) * 1000) / 10
+          : 0,
+      }))
+      .sort((x, y) => x.supervisor_name.localeCompare(y.supervisor_name));
+
+    const stats = supervisorRows.reduce(
+      (acc, entry) => ({
+        aligned: acc.aligned + entry.aligned,
+        present: acc.present + entry.present,
+        absent: acc.absent + entry.absent,
+        half_day: acc.half_day + entry.half_day,
+        not_marked: acc.not_marked + entry.not_marked,
+        supervisors: acc.supervisors,
+      }),
+      { aligned: 0, present: 0, absent: 0, half_day: 0, not_marked: 0, supervisors: supervisorRows.length }
+    );
 
     return Response.json({
       authorized: true,
@@ -216,10 +249,7 @@ export default async function (req) {
       sme_name: smeName,
       note,
       current_slot: currentSlot,
-      rows,
-      supervisors: [...bySupervisor.values()].sort((x, y) =>
-        x.supervisor_name.localeCompare(y.supervisor_name)
-      ),
+      supervisors: supervisorRows,
       stats,
     });
   } catch (error) {
