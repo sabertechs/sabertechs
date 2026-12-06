@@ -168,6 +168,37 @@ export default async function (req) {
           a.slot_code.localeCompare(b.slot_code)
       );
 
+    // The SME breakup is a live view: only the slot running right now, today.
+    const today = istToday();
+    const nowTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
+    const runningSlots = [...buckets.values()].filter(
+      (bucket) =>
+        workDate === today &&
+        bucket.start_time &&
+        bucket.end_time &&
+        bucket.start_time <= nowTime &&
+        nowTime < bucket.end_time
+    );
+    const runningKeys = new Set(runningSlots.map((b) => `${b.project_id}|${b.slot_code}`));
+
+    let smeScope = [];
+    let smeNote = null;
+    if (workDate !== today) {
+      smeNote = "SME breakup shows only the current slot on today's date.";
+    } else if (runningKeys.size === 0) {
+      smeNote = 'No slot is running right now.';
+    } else {
+      smeScope = smeRows.filter((row) => runningKeys.has(`${row.project_id}|${row.slot_code}`));
+      const current = runningSlots[0];
+      smeNote = `Current slot: ${[current.slot_code, current.slot_name].filter(Boolean).join(' ')} (${current.start_time}–${current.end_time})`;
+    }
+
     const totals = rows.reduce(
       (acc, row) => ({
         requirement: acc.requirement + (row.requirement || 0),
@@ -194,7 +225,14 @@ export default async function (req) {
     totals.present_percent = pct(totals.present, totals.aligned);
     totals.present_vs_available_percent = pct(totals.present, totals.available);
 
-    return Response.json({ work_date: workDate, rows, totals, supervisors, sme_rows: smeRows });
+    return Response.json({
+      work_date: workDate,
+      rows,
+      totals,
+      supervisors,
+      sme_rows: smeScope,
+      sme_note: smeNote,
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

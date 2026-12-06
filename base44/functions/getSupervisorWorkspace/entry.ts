@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { fetchAll, istToday, resolveSupervisor } from '../../shared/supervisor.ts';
+import { isWorkspaceSme, smeNameMatcher } from '../../shared/workspaceAccess.ts';
 
 export default async function (req) {
   try {
@@ -12,27 +13,45 @@ export default async function (req) {
     const body = await req.json().catch(() => ({}));
     const date = body.date || istToday();
 
+    const isSme = isWorkspaceSme(user);
     const supervisor = await resolveSupervisor(base44, user);
-    if (!supervisor) {
+    const identityId = supervisor?.freelancer_id || user.email;
+
+    if (!supervisor && !isSme) {
       return Response.json({
         date,
         supervisor: null,
         slots: [],
+        active_slot_key: null,
+        pending_slots: [],
         stats: { total: 0, marked: 0, present: 0, absent: 0 },
       });
     }
 
-    const assignments = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {
+    const mine = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {
       work_date: date,
-      supervisor_id: supervisor.freelancer_id,
+      supervisor_id: identityId,
     });
+
+    // An SME also sees the freelancers aligned to them as SME, not just the ones
+    // they supervise.
+    let assignments = mine;
+    if (isSme) {
+      const matchesSme = smeNameMatcher(user, supervisor);
+      const seen = new Set(mine.map((row) => row.record_key));
+      const dayAssignments = await fetchAll(base44.asServiceRole.entities.SlotAssignment, { work_date: date });
+      assignments = [
+        ...mine,
+        ...dayAssignments.filter((row) => !seen.has(row.record_key) && matchesSme(row.sme_name)),
+      ];
+    }
 
     const [slots, marks, centres] = await Promise.all([
       fetchAll(base44.asServiceRole.entities.WorkSlot, { work_date: date }),
-      fetchAll(base44.asServiceRole.entities.SlotAttendance, {
-        work_date: date,
-        supervisor_id: supervisor.freelancer_id,
-      }),
+      fetchAll(
+        base44.asServiceRole.entities.SlotAttendance,
+        isSme ? { work_date: date } : { work_date: date, supervisor_id: identityId }
+      ),
       fetchAll(base44.asServiceRole.entities.CentreMaster, {}),
     ]);
 
@@ -140,9 +159,9 @@ export default async function (req) {
     return Response.json({
       date,
       supervisor: {
-        freelancer_id: supervisor.freelancer_id,
-        full_name: supervisor.full_name,
-        email: supervisor.email || user.email,
+        freelancer_id: identityId,
+        full_name: supervisor?.full_name || user.full_name || user.email,
+        email: supervisor?.email || user.email,
       },
       slots: slotList,
       active_slot_key: activeSlot ? `${activeSlot.project_id}|${activeSlot.slot_code}` : null,

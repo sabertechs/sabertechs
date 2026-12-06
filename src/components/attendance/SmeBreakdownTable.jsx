@@ -16,7 +16,7 @@ const sum = (rows) =>
     { aligned: 0, present: 0, absent: 0, half_day: 0, not_marked: 0 }
   );
 
-export default function SmeBreakdownTable({ rows }) {
+export default function SmeBreakdownTable({ rows, note }) {
   const groups = useMemo(() => {
     const map = new Map();
     rows.forEach((row) => {
@@ -32,11 +32,12 @@ export default function SmeBreakdownTable({ rows }) {
     <Card className="border-0 shadow-sm">
       <CardHeader>
         <CardTitle className="text-base">Attendance breakup — SME wise</CardTitle>
+        {note && <p className="text-xs text-slate-500">{note}</p>}
       </CardHeader>
       <CardContent>
         {groups.length === 0 ? (
           <p className="text-sm text-slate-500 py-6 text-center">
-            No freelancer is aligned to an SME for this date.
+            No freelancer is aligned to an SME in the current slot.
           </p>
         ) : (
           <div className="overflow-x-auto">

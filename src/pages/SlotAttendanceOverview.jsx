@@ -80,7 +80,7 @@ export default function SlotAttendanceOverview() {
       ) : (
         <>
           <SlotBreakdownTable rows={rows} totals={totals} />
-          <SmeBreakdownTable rows={smeRows} />
+          <SmeBreakdownTable rows={smeRows} note={data?.sme_note} />
           <SupervisorRatioTable rows={supervisors} />
         </>
       )}

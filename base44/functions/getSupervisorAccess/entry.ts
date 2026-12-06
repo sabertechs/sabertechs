@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { fetchAll, resolveSupervisor } from '../../shared/supervisor.ts';
+import { isWorkspaceSme } from '../../shared/workspaceAccess.ts';
 
 /**
  * Tells the app whether the signed-in user is one of the admin-selected
@@ -14,9 +15,15 @@ export default async function (req) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const smeAccess = isWorkspaceSme(user);
     const supervisor = await resolveSupervisor(base44, user);
     if (!supervisor) {
-      return Response.json({ is_supervisor: false, freelancer_id: null, full_name: null });
+      return Response.json({
+        is_supervisor: smeAccess,
+        is_sme: smeAccess,
+        freelancer_id: null,
+        full_name: user.full_name || null,
+      });
     }
 
     const rows = await fetchAll(base44.asServiceRole.entities.SlotSupervisor, {
@@ -25,7 +32,8 @@ export default async function (req) {
     });
 
     return Response.json({
-      is_supervisor: rows.length > 0,
+      is_supervisor: smeAccess || rows.length > 0,
+      is_sme: smeAccess,
       freelancer_id: supervisor.freelancer_id,
       full_name: supervisor.full_name || null,
     });

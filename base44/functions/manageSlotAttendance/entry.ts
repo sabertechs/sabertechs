@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { fetchAll, resolveSupervisor } from '../../shared/supervisor.ts';
+import { isWorkspaceSme, smeNameMatcher } from '../../shared/workspaceAccess.ts';
 
 const ALLOWED_STATUSES = ['present', 'absent', 'half_day'];
 
@@ -22,19 +23,24 @@ export default async function (req) {
     }
 
     const supervisor = await resolveSupervisor(base44, user);
-    if (!supervisor) {
+    const isSme = isWorkspaceSme(user);
+    if (!supervisor && !isSme) {
       return Response.json({ error: 'You are not registered as a supervisor' }, { status: 403 });
     }
 
-    const assignment = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {
+    const identityId = supervisor?.freelancer_id || user.email;
+    const matchesSme = isSme ? smeNameMatcher(user, supervisor) : () => false;
+    const rows = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {
       project_id,
       work_date,
       slot_code,
       freelancer_id,
-      supervisor_id: supervisor.freelancer_id,
     });
+    const assignment = rows.find(
+      (row) => row.supervisor_id === identityId || matchesSme(row.sme_name)
+    );
 
-    if (!assignment.length) {
+    if (!assignment) {
       return Response.json(
         { error: 'You are not the assigned supervisor for this freelancer in this slot' },
         { status: 403 }
@@ -54,7 +60,7 @@ export default async function (req) {
       freelancer_id,
       freelancer_name: freelancer.full_name || freelancer_id,
       freelancer_email: freelancer.email || '',
-      supervisor_id: supervisor.freelancer_id,
+      supervisor_id: assignment.supervisor_id || identityId,
       supervisor_email: user.email,
       status,
       marked_by: user.email,
