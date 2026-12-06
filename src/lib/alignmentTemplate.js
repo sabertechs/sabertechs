@@ -37,7 +37,7 @@ export const READ_ME_ROWS = [
   ["Project identity", "Project_Code must be stable and consistent. Project_Name is the readable project/client name."],
   ["Slot identity", "Use S1, S2 or S3 in Slot_Code. Slot_Name can be Morning, Afternoon, Evening, etc."],
   ["Date format", "Enter Work_Date as a normal calendar date (DD-MM-YYYY, for example 06-12-2026). The date you type is used exactly as written — it is never shifted to another day."],
-  ["Timing", "Enter Start_Time, End_Time and Login_Time in 24-hour HH:MM format. Drive_Timing is an optional readable session window."],
+  ["Timing", "Enter Start_Time, End_Time and Login_Time in 24-hour HH:MM format (09:00, 14:30). AM/PM entries such as 09:00 AM or 02:30 PM are also accepted and converted automatically. Drive_Timing is an optional readable session window."],
   ["Freelancer identity", "Freelancer_Email and Freelancer_Phone are identity fields. At least one must be provided. If both are provided, use email as primary and phone as secondary validation. Do not invent a Freelancer_ID or Work_Type."],
   ["Phone format", "Enter a 10-digit mobile number. Format the cell as text if Excel removes leading digits."],
   ["Project login", "Project_Login_ID is the project-specific Mercer/login identifier used for OTP matching. It is separate from Freelancer_Email."],
@@ -142,9 +142,21 @@ function parseTime(value) {
     const totalMinutes = Math.round(num * 24 * 60);
     return `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}`;
   }
-  const m = text(value).match(/^(\d{1,2}):(\d{2})/);
-  if (m) return `${m[1].padStart(2, "0")}:${m[2]}`;
-  return null;
+  // 24-hour HH:MM is the standard; AM/PM entries are converted so a PM time is
+  // never read as its morning equivalent.
+  const m = text(value).match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?$/i);
+  if (!m) return null;
+  let hours = Number(m[1]);
+  const minutes = Number(m[2]);
+  const suffix = (m[3] || "").toLowerCase();
+  if (minutes > 59) return null;
+  if (suffix) {
+    if (hours < 1 || hours > 12) return null;
+    if (suffix === "pm" && hours !== 12) hours += 12;
+    if (suffix === "am" && hours === 12) hours = 0;
+  }
+  if (hours > 23) return null;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
 function normalizeMobile(raw) {
