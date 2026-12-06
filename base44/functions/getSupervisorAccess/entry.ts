@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { fetchAll, resolveSupervisor } from '../../shared/supervisor.ts';
-import { isWorkspaceSme } from '../../shared/workspaceAccess.ts';
+import { isSheetSme } from '../../shared/workspaceAccess.ts';
 
 /**
  * Tells the app whether the signed-in user is one of the admin-selected
@@ -15,8 +15,8 @@ export default async function (req) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const smeAccess = isWorkspaceSme(user);
     const supervisor = await resolveSupervisor(base44, user);
+    const smeAccess = await isSheetSme(base44, user, supervisor);
     if (!supervisor) {
       return Response.json({
         is_supervisor: smeAccess,

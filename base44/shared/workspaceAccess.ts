@@ -1,8 +1,10 @@
 /**
- * Named SMEs who may use the Supervisor Workspace even though they are not in
- * the admin-selected SlotSupervisor master list. They see and mark attendance
- * for the freelancers aligned to them as SME.
+ * Named SMEs who may use the Supervisor / SME Workspace even though they are
+ * not in the admin-selected SlotSupervisor master list. They see and mark
+ * attendance for the freelancers and supervisors aligned to them as SME.
  */
+import { fetchAll } from './supervisor.ts';
+
 export const WORKSPACE_SME_EMAILS = [
   'alka@sabertechs.com',
   'yoginderkaur4@gmail.com',
@@ -40,4 +42,21 @@ export function smeNameMatcher(user, supervisor) {
       (key) => key === name || key.startsWith(`${name} `) || name.startsWith(`${key} `)
     );
   };
+}
+
+/**
+ * True when the user is allowed to act as an SME: either on the explicit
+ * whitelist, or named as the SME of at least one aligned slot in the sheet.
+ */
+export async function isSheetSme(base44, user, supervisor) {
+  if (isWorkspaceSme(user)) return true;
+
+  const matches = smeNameMatcher(user, supervisor);
+
+  const distinct = await base44.asServiceRole.entities.SlotAssignment.list({ distinct: 'sme_name' });
+  const names = Array.isArray(distinct?.items) ? distinct.items : [];
+  if (names.length) return names.some((name) => matches(name));
+
+  const assignments = await fetchAll(base44.asServiceRole.entities.SlotAssignment, {});
+  return assignments.some((row) => matches(row.sme_name));
 }

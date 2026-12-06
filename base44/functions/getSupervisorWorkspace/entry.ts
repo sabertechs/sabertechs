@@ -39,7 +39,11 @@ export default async function (req) {
     if (isSme) {
       const matchesSme = smeNameMatcher(user, supervisor);
       const seen = new Set(mine.map((row) => row.record_key));
-      const dayAssignments = await fetchAll(base44.asServiceRole.entities.SlotAssignment, { work_date: date });
+      const dayAssignments = await fetchAll(
+        base44.asServiceRole.entities.SlotAssignment,
+        { work_date: date },
+        40
+      );
       assignments = [
         ...mine,
         ...dayAssignments.filter((row) => !seen.has(row.record_key) && matchesSme(row.sme_name)),

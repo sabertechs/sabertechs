@@ -1,0 +1,113 @@
+{
+  "name": "SupervisorAttendance",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_name": {
+      "type": "string"
+    },
+    "work_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "slot_code": {
+      "type": "string"
+    },
+    "slot_name": {
+      "type": "string"
+    },
+    "supervisor_id": {
+      "type": "string",
+      "description": "Freelancer ID of the supervisor being marked"
+    },
+    "supervisor_name": {
+      "type": "string"
+    },
+    "supervisor_email": {
+      "type": "string",
+      "format": "email"
+    },
+    "sme_email": {
+      "type": "string",
+      "format": "email",
+      "description": "SME who marked this supervisor"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "present",
+        "absent"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "marked_by": {
+      "type": "string",
+      "format": "email"
+    },
+    "marked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "record_key": {
+      "type": "string",
+      "description": "Dedupe key: project_id|work_date|slot_code|supervisor_id"
+    }
+  },
+  "required": [
+    "project_id",
+    "work_date",
+    "slot_code",
+    "supervisor_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.sme_email": "{{user.email}}"
+        },
+        {
+          "data.supervisor_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "data.designation": "Admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "HR Head"
+          }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Senior Manager"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.designation": "Admin"
+      }
+    }
+  }
+}
