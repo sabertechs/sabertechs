@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { KeyRound, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { Clock, KeyRound, Loader2, RefreshCw, Search, X } from "lucide-react";
+import useIstWorkingHours from "@/hooks/useIstWorkingHours";
 
 // Mailbox timestamps are stored in UTC; supervisors work in IST.
 const istTime = (value) =>
@@ -26,6 +27,7 @@ const istDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata
 
 export default function SupervisorOtpPanel({ date, searchOnly = false }) {
   const searchEnabled = istDate() < OTP_SEARCH_EXPIRY;
+  const { isOpen: withinWorkingHours, windowLabel } = useIstWorkingHours();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [term, setTerm] = useState("");
@@ -63,6 +65,7 @@ export default function SupervisorOtpPanel({ date, searchOnly = false }) {
   }, [load, searchOnly]);
 
   const runSearch = (value) => {
+    if (!withinWorkingHours) return;
     const query = value.trim();
     setActiveSearch(query);
     load(query);
@@ -127,10 +130,23 @@ export default function SupervisorOtpPanel({ date, searchOnly = false }) {
               </button>
             )}
           </div>
-          <Button type="submit" size="sm" className="h-9 bg-indigo-600 hover:bg-indigo-700" disabled={loading}>
+          <Button
+            type="submit"
+            size="sm"
+            className="h-9 bg-indigo-600 hover:bg-indigo-700"
+            disabled={loading || !withinWorkingHours}
+            title={withinWorkingHours ? "Search" : `Search is available ${windowLabel}`}
+          >
             Search
           </Button>
         </form>
+        )}
+
+        {searchEnabled && !withinWorkingHours && (
+          <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] text-amber-800">
+            <Clock className="mt-px h-3.5 w-3.5 shrink-0" />
+            OTP search is available only during working hours ({windowLabel}). Please try again later.
+          </p>
         )}
       </CardHeader>
 
