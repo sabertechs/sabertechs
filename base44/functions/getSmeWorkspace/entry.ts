@@ -105,6 +105,10 @@ export default async function (req) {
     // Which SME names in this scope belong to the signed-in SME.
     let smeFilter = scopeFilter;
     if (!isAdmin) {
+      // A row belongs to this SME when its SME_Email matches the signed-in
+      // account, or (for older workbooks without the email column) when its
+      // SME name matches.
+      const myEmail = String(user?.email || '').trim().toLowerCase();
       const namesResult = await base44.asServiceRole.entities.SlotAssignment.aggregate({
         query: scopeFilter,
         groupBy: 'sme_name',
@@ -112,8 +116,11 @@ export default async function (req) {
       const myNames = (namesResult?.rows || [])
         .map((row) => row.sme_name)
         .filter((name) => name && matches(name));
-      if (myNames.length === 0) return empty(note, currentSlot);
-      smeFilter = { ...scopeFilter, sme_name: { $in: myNames } };
+      const mine: Record<string, any>[] = [];
+      if (myEmail) mine.push({ sme_email: myEmail });
+      if (myNames.length > 0) mine.push({ sme_name: { $in: myNames } });
+      if (mine.length === 0) return empty(note, currentSlot);
+      smeFilter = mine.length === 1 ? { ...scopeFilter, ...mine[0] } : { ...scopeFilter, $or: mine };
     }
 
     // Projects and slots actually aligned in this scope.

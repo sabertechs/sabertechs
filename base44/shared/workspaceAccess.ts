@@ -56,6 +56,17 @@ export function smeNameMatcher(user, supervisor) {
 export async function isSheetSme(base44, user, supervisor) {
   if (isWorkspaceSme(user)) return true;
 
+  // The workbook can name the SME by email — that is the strongest match.
+  const email = String(user?.email || '').trim().toLowerCase();
+  if (email) {
+    const byEmail = await base44.asServiceRole.entities.SlotAssignment.filter(
+      { sme_email: email },
+      '-created_date',
+      1
+    );
+    if ((byEmail || []).length > 0) return true;
+  }
+
   const matches = smeNameMatcher(user, supervisor);
 
   let names = [];

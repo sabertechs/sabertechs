@@ -42,6 +42,11 @@
       "type": "string",
       "description": "Subject matter expert for the slot, if any"
     },
+    "sme_email": {
+      "type": "string",
+      "format": "email",
+      "description": "App login email of the SME for this slot, taken from the SME_Email column of the alignment workbook"
+    },
     "replacement_for_email": {
       "type": "string",
       "format": "email",

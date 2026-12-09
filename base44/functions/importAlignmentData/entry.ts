@@ -66,13 +66,49 @@ export default async function (req) {
     };
 
     const entities = base44.asServiceRole.entities;
+
+    // Assignments are never overwritten by a re-import (they may have been
+    // edited by hand). The one exception: an existing row with no SME email
+    // gets it from the workbook, so SME Workspace access can match the account.
+    const saveAssignments = async (records = []) => {
+      if (!records.length) return { created: 0, skipped: 0, updated: 0 };
+      const keys = [...new Set(records.map((rec) => rec.record_key).filter(Boolean))];
+      const existing = keys.length
+        ? await fetchAll(entities.SlotAssignment, { record_key: { $in: keys } })
+        : [];
+      const byKey = new Map(existing.map((row) => [row.record_key, row]));
+      const toCreate = [];
+      const toUpdate = [];
+      records.forEach((rec) => {
+        const match = byKey.get(rec.record_key);
+        if (!match) {
+          toCreate.push(rec);
+          return;
+        }
+        if (rec.sme_email && !match.sme_email) {
+          toUpdate.push({ id: match.id, sme_email: rec.sme_email });
+        }
+      });
+      for (let i = 0; i < toUpdate.length; i += CHUNK) {
+        await entities.SlotAssignment.bulkUpdate(toUpdate.slice(i, i + CHUNK));
+      }
+      for (let i = 0; i < toCreate.length; i += CHUNK) {
+        await entities.SlotAssignment.bulkCreate(toCreate.slice(i, i + CHUNK));
+      }
+      return {
+        created: toCreate.length,
+        skipped: records.length - toCreate.length - toUpdate.length,
+        updated: toUpdate.length,
+      };
+    };
+
     const result = {
       AlignmentFreelancer: await createMissing(entities.AlignmentFreelancer, payload.freelancers),
       // Slots are upserted so a corrected re-import fixes slot timings.
       WorkSlot: await upsert(entities.WorkSlot, payload.slots),
       SlotSupervisor: await createMissing(entities.SlotSupervisor, payload.supervisors),
       SlotAvailability: await createMissing(entities.SlotAvailability, payload.availability),
-      SlotAssignment: await createMissing(entities.SlotAssignment, payload.assignments),
+      SlotAssignment: await saveAssignments(payload.assignments),
       SlotAttendance: await upsert(entities.SlotAttendance, payload.attendance),
       FreelancerLoginMapping: await upsert(entities.FreelancerLoginMapping, payload.mappings),
     };

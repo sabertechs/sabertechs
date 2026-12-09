@@ -24,6 +24,7 @@ export const ALIGNMENT_COLUMNS = [
   "Supervisor_Email",
   "Supervisor_Phone",
   "SME_Name",
+  "SME_Email",
   "Availability_Status",
   "Availability_Reason",
   "Attendance_Status",
@@ -42,6 +43,7 @@ export const READ_ME_ROWS = [
   ["Phone format", "Enter a 10-digit mobile number. Format the cell as text if Excel removes leading digits."],
   ["Project login", "Project_Login_ID is the project-specific Mercer/login identifier used for OTP matching. It is separate from Freelancer_Email."],
   ["Supervisor", "Supervisor_Email identifies the supervisor account. Supervisor assignment is project/slot-specific, not a permanent employee designation."],
+  ["SME identity", "SME_Name is the readable SME name for the slot. SME_Email is that SME's app login email and is optional, but fill it so the SME Workspace shows the supervisors aligned to them."],
   ["Availability values", "Use exactly: Confirmed, Not Available, Not Responded."],
   ["Attendance values", "Use Present, Absent or Half Day. Leave blank when attendance has not yet been recorded. Blank means Not Marked, not Absent."],
   ["Replacement", "For a replacement assignment, enter the original freelancer email in Replacement_For_Email. For a normal assignment leave it blank."],
@@ -76,6 +78,7 @@ const SAMPLE_ROW = {
   Supervisor_Email: "supervisor@example.com",
   Supervisor_Phone: "9876543211",
   SME_Name: "Example SME",
+  SME_Email: "sme@example.com",
   Availability_Status: "Confirmed",
   Availability_Reason: "",
   Attendance_Status: "",
@@ -226,6 +229,7 @@ export function buildAlignmentPreview(rows) {
     const slot_code = upper(row.Slot_Code);
     const supervisorEmail = lower(row.Supervisor_Email);
     const freelancerEmail = lower(row.Freelancer_Email);
+    const smeEmail = lower(row.SME_Email);
     const phone = normalizeMobile(row.Freelancer_Phone);
     const availabilityValue = normalizeAvailability(row.Availability_Status);
     const attendanceValue = normalizeAttendance(row.Attendance_Status);
@@ -242,6 +246,7 @@ export function buildAlignmentPreview(rows) {
     else if (!isEmail(supervisorEmail)) problems.push("Supervisor_Email is not a valid email");
     if (!freelancerEmail && !phone) problems.push("Freelancer_Email or Freelancer_Phone is required");
     if (freelancerEmail && !isEmail(freelancerEmail)) problems.push("Freelancer_Email is not a valid email");
+    if (smeEmail && !isEmail(smeEmail)) problems.push("SME_Email is not a valid email");
     if (phone && phone.length !== 10) problems.push("Freelancer_Phone must be a 10-digit number");
     if (availabilityValue === "INVALID") problems.push("Availability_Status must be Confirmed, Not Available or Not Responded");
     if (attendanceValue === "INVALID") problems.push("Attendance_Status must be Present, Absent or Half Day");
@@ -321,6 +326,7 @@ export function buildAlignmentPreview(rows) {
       lock_assignment: false,
       project_login_id: text(row.Project_Login_ID),
       sme_name: text(row.SME_Name),
+      sme_email: smeEmail,
       replacement_for_email: replacementFor,
       notes: text(row.Notes),
       record_key,
