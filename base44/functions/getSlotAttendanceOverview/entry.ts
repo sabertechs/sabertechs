@@ -5,11 +5,22 @@ import { fetchAll, istToday } from '../../shared/supervisor.ts';
 const MARKED = ['present', 'absent', 'half_day'];
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : null);
 
+const istNowTime = () =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date());
+
+const slotLabel = (slot) => [slot.slot_code, slot.slot_name].filter(Boolean).join(' ');
+
 /**
- * Slot (workforce) attendance overview for one date: requirement, confirmed
- * availability, aligned freelancers, present / absent / half day / not marked
- * per project-slot, plus the same ratio grouped by supervisor.
+ * Live slot attendance: only the slot running right now (today, India time) is
+ * in scope. Each assignment belongs to its own slot, so scoping to the running
+ * slot keeps a supervisor's mapping from one slot out of another slot's totals.
  * Requirement comes from the matching Project record's total slots.
+ * Earlier slots and dates are served by the Reports module.
  */
 export default async function (req) {
   try {
@@ -27,29 +38,70 @@ export default async function (req) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const body = await req.json().catch(() => ({}));
-    const workDate = body.work_date || istToday();
-    const projectId = body.project_id || null;
-    const query = projectId
-      ? { work_date: workDate, project_id: projectId }
-      : { work_date: workDate };
+    const workDate = istToday();
+    const nowTime = istNowTime();
 
-    const [slots, assignments, attendance, availability, freelancers, projects] = await Promise.all([
-      fetchAll(base44.asServiceRole.entities.WorkSlot, query, 20),
-      fetchAll(base44.asServiceRole.entities.SlotAssignment, query, 60),
-      fetchAll(base44.asServiceRole.entities.SlotAttendance, query, 60),
-      fetchAll(base44.asServiceRole.entities.SlotAvailability, query, 60),
-      fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, {}, 30),
-      fetchAll(base44.asServiceRole.entities.Project, {}, 20),
+    const slots = await fetchAll(base44.asServiceRole.entities.WorkSlot, { work_date: workDate }, 20);
+
+    const running = [];
+    const seenSlots = new Set();
+    slots.forEach((slot) => {
+      if (!slot.start_time || !slot.end_time) return;
+      if (!(slot.start_time <= nowTime && nowTime < slot.end_time)) return;
+      const key = `${slot.project_id}|${slot.slot_code}`;
+      if (seenSlots.has(key)) return;
+      seenSlots.add(key);
+      running.push(slot);
+    });
+
+    const activeSlots = running.map((slot) => ({
+      project_id: slot.project_id,
+      slot_code: slot.slot_code,
+      slot_name: slot.slot_name || '',
+      start_time: slot.start_time,
+      end_time: slot.end_time,
+    }));
+
+    let assignments = [];
+    let attendance = [];
+    let availability = [];
+
+    if (running.length) {
+      // Read only the running project-slots instead of the whole day.
+      const scoped = await Promise.all(
+        running.map((slot) => {
+          const query = { work_date: workDate, project_id: slot.project_id, slot_code: slot.slot_code };
+          return Promise.all([
+            fetchAll(base44.asServiceRole.entities.SlotAssignment, query, 60),
+            fetchAll(base44.asServiceRole.entities.SlotAttendance, query, 60),
+            fetchAll(base44.asServiceRole.entities.SlotAvailability, query, 60),
+          ]);
+        })
+      );
+      assignments = scoped.flatMap((group) => group[0]);
+      attendance = scoped.flatMap((group) => group[1]);
+      availability = scoped.flatMap((group) => group[2]);
+    }
+
+    const supervisorIds = [...new Set(assignments.map((row) => row.supervisor_id).filter(Boolean))];
+    const projectCodes = [...new Set(running.map((slot) => slot.project_id).filter(Boolean))];
+
+    const [supervisorRows, projectRows] = await Promise.all([
+      supervisorIds.length
+        ? fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, { freelancer_id: { $in: supervisorIds } }, 10)
+        : [],
+      projectCodes.length
+        ? fetchAll(base44.asServiceRole.entities.Project, { project_code: { $in: projectCodes } }, 10)
+        : [],
     ]);
 
     const projectMap = new Map();
-    projects.forEach((p) => {
+    projectRows.forEach((p) => {
       if (p.project_code) projectMap.set(String(p.project_code).toUpperCase(), p);
     });
     const requirementOf = (id) => projectMap.get(String(id || '').toUpperCase())?.total_slots ?? null;
 
-    const names = new Map(freelancers.map((f) => [f.freelancer_id, f.full_name]));
+    const names = new Map(supervisorRows.map((f) => [f.freelancer_id, f.full_name]));
     const markByKey = new Map(attendance.map((row) => [row.record_key, row.status]));
 
     const buckets = new Map();
@@ -74,7 +126,7 @@ export default async function (req) {
       return buckets.get(key);
     };
 
-    slots.forEach((slot) => {
+    running.forEach((slot) => {
       const bucket = ensure(slot.project_id, slot.slot_code);
       bucket.slot_name = slot.slot_name || bucket.slot_name;
       bucket.start_time = slot.start_time || bucket.start_time;
@@ -131,14 +183,14 @@ export default async function (req) {
       .map((group) => ({ ...group, present_percent: pct(group.present, group.aligned) }))
       .sort((a, b) => b.aligned - a.aligned);
 
-    // Same attendance split, broken down per SME and project-slot.
-    const supSlotMap = new Map();
+    // Same attendance split, broken down per SME for this slot only.
+    const smeMap = new Map();
     assignments.forEach((row) => {
       const id = (row.sme_name || '').trim() || 'No SME';
       const key = `${id}|${row.project_id}|${row.slot_code}`;
-      if (!supSlotMap.has(key)) {
+      if (!smeMap.has(key)) {
         const bucket = buckets.get(`${row.project_id}|${row.slot_code}`);
-        supSlotMap.set(key, {
+        smeMap.set(key, {
           sme_name: id,
           project_id: row.project_id,
           slot_code: row.slot_code,
@@ -152,14 +204,14 @@ export default async function (req) {
           not_marked: 0,
         });
       }
-      const group = supSlotMap.get(key);
+      const group = smeMap.get(key);
       group.aligned += 1;
       const status = markByKey.get(row.record_key);
       if (status && MARKED.includes(status)) group[status] += 1;
       else group.not_marked += 1;
     });
 
-    const smeRows = [...supSlotMap.values()]
+    const smeRows = [...smeMap.values()]
       .map((group) => ({ ...group, present_percent: pct(group.present, group.aligned) }))
       .sort(
         (a, b) =>
@@ -167,37 +219,6 @@ export default async function (req) {
           a.project_id.localeCompare(b.project_id) ||
           a.slot_code.localeCompare(b.slot_code)
       );
-
-    // The SME breakup is a live view: only the slot running right now, today.
-    const today = istToday();
-    const nowTime = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date());
-
-    const runningSlots = [...buckets.values()].filter(
-      (bucket) =>
-        workDate === today &&
-        bucket.start_time &&
-        bucket.end_time &&
-        bucket.start_time <= nowTime &&
-        nowTime < bucket.end_time
-    );
-    const runningKeys = new Set(runningSlots.map((b) => `${b.project_id}|${b.slot_code}`));
-
-    let smeScope = [];
-    let smeNote = null;
-    if (workDate !== today) {
-      smeNote = "SME breakup shows only the current slot on today's date.";
-    } else if (runningKeys.size === 0) {
-      smeNote = 'No slot is running right now.';
-    } else {
-      smeScope = smeRows.filter((row) => runningKeys.has(`${row.project_id}|${row.slot_code}`));
-      const current = runningSlots[0];
-      smeNote = `Current slot: ${[current.slot_code, current.slot_name].filter(Boolean).join(' ')} (${current.start_time}–${current.end_time})`;
-    }
 
     const totals = rows.reduce(
       (acc, row) => ({
@@ -225,13 +246,20 @@ export default async function (req) {
     totals.present_percent = pct(totals.present, totals.aligned);
     totals.present_vs_available_percent = pct(totals.present, totals.available);
 
+    const note = running.length
+      ? `Current slot: ${running
+          .map((slot) => `${slotLabel(slot)} (${slot.start_time}–${slot.end_time})`)
+          .join(', ')}`
+      : 'No slot is running right now. This page shows only the slot in progress — earlier slots and dates are in Reports.';
+
     return Response.json({
       work_date: workDate,
+      active_slots: activeSlots,
       rows,
       totals,
       supervisors,
-      sme_rows: smeScope,
-      sme_note: smeNote,
+      sme_rows: smeRows,
+      note,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

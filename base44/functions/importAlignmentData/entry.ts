@@ -67,11 +67,23 @@ export default async function (req) {
 
     const entities = base44.asServiceRole.entities;
 
-    // Assignments are never overwritten by a re-import (they may have been
-    // edited by hand). The one exception: an existing row with no SME email
-    // gets it from the workbook, so SME Workspace access can match the account.
+    // An assignment is identified by project + date + slot + freelancer, so a
+    // re-import reconciles exactly that row: the supervisor, SME and other
+    // mapping details of its own slot are corrected, and rows of any other slot
+    // are never touched. Locked assignments are left as they are.
+    const MAPPING_FIELDS = [
+      'supervisor_id',
+      'sme_name',
+      'sme_email',
+      'project_login_id',
+      'replacement_for_email',
+      'notes',
+      'work_mode',
+      'centre_id',
+    ];
+
     const saveAssignments = async (records = []) => {
-      if (!records.length) return { created: 0, skipped: 0, updated: 0 };
+      if (!records.length) return { created: 0, skipped: 0, updated: 0, locked: 0 };
       const keys = [...new Set(records.map((rec) => rec.record_key).filter(Boolean))];
       const existing = keys.length
         ? await fetchAll(entities.SlotAssignment, { record_key: { $in: keys } })
@@ -79,15 +91,28 @@ export default async function (req) {
       const byKey = new Map(existing.map((row) => [row.record_key, row]));
       const toCreate = [];
       const toUpdate = [];
+      let locked = 0;
       records.forEach((rec) => {
         const match = byKey.get(rec.record_key);
         if (!match) {
           toCreate.push(rec);
           return;
         }
-        if (rec.sme_email && !match.sme_email) {
-          toUpdate.push({ id: match.id, sme_email: rec.sme_email });
+        if (match.lock_assignment) {
+          locked += 1;
+          return;
         }
+        const patch = { id: match.id };
+        let changed = false;
+        MAPPING_FIELDS.forEach((field) => {
+          const next = rec[field];
+          if (next === undefined || next === null || next === '') return;
+          if (String(match[field] ?? '') !== String(next)) {
+            patch[field] = next;
+            changed = true;
+          }
+        });
+        if (changed) toUpdate.push(patch);
       });
       for (let i = 0; i < toUpdate.length; i += CHUNK) {
         await entities.SlotAssignment.bulkUpdate(toUpdate.slice(i, i + CHUNK));
@@ -97,8 +122,9 @@ export default async function (req) {
       }
       return {
         created: toCreate.length,
-        skipped: records.length - toCreate.length - toUpdate.length,
+        skipped: records.length - toCreate.length - toUpdate.length - locked,
         updated: toUpdate.length,
+        locked,
       };
     };
 

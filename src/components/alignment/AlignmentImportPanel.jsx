@@ -274,7 +274,8 @@ export default function AlignmentImportPanel({ onImported }) {
                   <p className="text-xs text-slate-500">{row.label}</p>
                   <p className="text-sm font-semibold text-slate-800">
                     {row.value.created} new
-                    {row.value.skipped > 0 && <span className="text-slate-500"> · {row.value.skipped} existing</span>}
+                    {row.value.updated > 0 && <span className="text-indigo-600"> · {row.value.updated} updated</span>}
+                    {row.value.skipped > 0 && <span className="text-slate-500"> · {row.value.skipped} unchanged</span>}
                   </p>
                 </div>
               ))}

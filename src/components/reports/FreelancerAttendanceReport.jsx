@@ -26,16 +26,18 @@ export default function FreelancerAttendanceReport({ onBack }) {
   const [fromDate, setFromDate] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
   const [toDate, setToDate] = useState(today);
   const [projectFilter, setProjectFilter] = useState("all");
+  const [slotFilter, setSlotFilter] = useState("all");
   const [downloading, setDownloading] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["freelancer-attendance-report", fromDate, toDate, projectFilter],
+    queryKey: ["freelancer-attendance-report", fromDate, toDate, projectFilter, slotFilter],
     queryFn: async () =>
       (
         await base44.functions.invoke("getFreelancerAttendanceReport", {
           from_date: fromDate,
           to_date: toDate,
           project_id: projectFilter,
+          slot_code: slotFilter,
           mode: "summary",
         })
       ).data,
@@ -45,6 +47,7 @@ export default function FreelancerAttendanceReport({ onBack }) {
   const rows = data?.summary || [];
   const totals = data?.totals || {};
   const projects = data?.projects || [];
+  const slotCodes = data?.slot_codes || [];
   const previewRows = rows.slice(0, PREVIEW_LIMIT);
 
   const handleDownloadSummary = () => {
@@ -74,6 +77,7 @@ export default function FreelancerAttendanceReport({ onBack }) {
         from_date: fromDate,
         to_date: toDate,
         project_id: projectFilter,
+        slot_code: slotFilter,
         mode: "details",
       });
       downloadCSV(
@@ -135,6 +139,20 @@ export default function FreelancerAttendanceReport({ onBack }) {
                   <SelectItem value="all">All projects</SelectItem>
                   {projects.map((p) => (
                     <SelectItem key={p} value={p}>{p}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">Slot</Label>
+              <Select value={slotFilter} onValueChange={setSlotFilter}>
+                <SelectTrigger className="w-40">
+                  <SelectValue placeholder="All slots" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All slots</SelectItem>
+                  {slotCodes.map((code) => (
+                    <SelectItem key={code} value={code}>{code}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

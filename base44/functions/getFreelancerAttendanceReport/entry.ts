@@ -35,12 +35,19 @@ export default async function (req) {
     }
 
     const projectId = body.project_id && body.project_id !== 'all' ? body.project_id : null;
+    const slotCode = body.slot_code && body.slot_code !== 'all' ? String(body.slot_code).toUpperCase() : null;
     const mode = body.mode === 'details' ? 'details' : 'summary';
     const range = { $gte: fromDate, $lte: toDate };
 
+    // Date range + optional project and slot: the report is where previous days
+    // and earlier slots are looked at and downloaded.
+    const rowQuery = { work_date: range };
+    if (projectId) rowQuery.project_id = projectId;
+    if (slotCode) rowQuery.slot_code = slotCode;
+
     const [assignments, attendance, freelancers, slots] = await Promise.all([
-      fetchAll(base44.asServiceRole.entities.SlotAssignment, { work_date: range }, 60),
-      fetchAll(base44.asServiceRole.entities.SlotAttendance, { work_date: range }, 60),
+      fetchAll(base44.asServiceRole.entities.SlotAssignment, rowQuery, 60),
+      fetchAll(base44.asServiceRole.entities.SlotAttendance, rowQuery, 60),
       fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, {}, 30),
       fetchAll(base44.asServiceRole.entities.WorkSlot, { work_date: range }, 20),
     ]);
@@ -59,10 +66,15 @@ export default async function (req) {
     });
     const nameOf = (id) => profileMap.get(id)?.full_name || id || '';
 
-    const projects = [...new Set(assignments.map((r) => r.project_id).filter(Boolean))].sort();
+    // Filter lists come from the slots of the range, so picking one project or
+    // slot never empties the other dropdowns.
+    const projects = [
+      ...new Set([...slots.map((s) => s.project_id), ...assignments.map((r) => r.project_id)].filter(Boolean)),
+    ].sort();
+    const slotCodes = [...new Set(slots.map((s) => s.slot_code).filter(Boolean))].sort();
 
-    const scopedAssignments = projectId ? assignments.filter((r) => r.project_id === projectId) : assignments;
-    const scopedAttendance = projectId ? attendance.filter((r) => r.project_id === projectId) : attendance;
+    const scopedAssignments = assignments;
+    const scopedAttendance = attendance;
 
     const markMap = new Map(scopedAttendance.map((row) => [row.record_key, row]));
     const assignmentKeys = new Set(scopedAssignments.map((row) => row.record_key));
@@ -205,6 +217,7 @@ export default async function (req) {
       to_date: toDate,
       mode,
       projects,
+      slot_codes: slotCodes,
       summary,
       totals,
       details: mode === 'details' ? details : undefined,
