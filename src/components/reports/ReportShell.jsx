@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Download } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
-export default function ReportShell({ title, description, onBack, onDownload, loading, rowCount, children }) {
+export default function ReportShell({ title, description, onBack, onDownload, loading, rowCount, extraActions, children }) {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -20,6 +20,7 @@ export default function ReportShell({ title, description, onBack, onDownload, lo
           {rowCount !== undefined && (
             <span className="text-sm text-slate-500">{rowCount} records</span>
           )}
+          {extraActions}
           <Button onClick={onDownload} disabled={loading || rowCount === 0} className="bg-indigo-600 hover:bg-indigo-700">
             <Download className="w-4 h-4 mr-2" />
             Download CSV

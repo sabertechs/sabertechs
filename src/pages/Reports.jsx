@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Users, Clock, Briefcase, DollarSign, BarChart2, History, UserCheck } from "lucide-react";
+import { FileText, Users, Clock, Briefcase, DollarSign, BarChart2, History, UserCheck, ClipboardCheck } from "lucide-react";
 import AttendanceReport from "@/components/reports/AttendanceReport";
 import FreelancerReport from "@/components/reports/FreelancerReport";
 import ProjectReport from "@/components/reports/ProjectReport";
@@ -9,6 +9,7 @@ import PayrollReport from "@/components/reports/PayrollReport";
 import EmployeeReport from "@/components/reports/EmployeeReport";
 import ActivityLogReport from "@/components/reports/ActivityLogReport";
 import SupervisorPerformanceReport from "@/components/reports/SupervisorPerformanceReport";
+import FreelancerAttendanceReport from "@/components/reports/FreelancerAttendanceReport";
 
 const REPORT_TYPES = [
   {
@@ -67,6 +68,14 @@ const REPORT_TYPES = [
     color: "text-teal-600",
     bg: "bg-teal-50",
   },
+  {
+    id: "freelancer_attendance",
+    label: "Freelancer Attendance",
+    description: "Workforce alignment vs attendance marked by supervisors, per freelancer",
+    icon: ClipboardCheck,
+    color: "text-rose-600",
+    bg: "bg-rose-50",
+  },
 ];
 
 export default function Reports() {
@@ -81,6 +90,7 @@ export default function Reports() {
       case "payroll": return <PayrollReport onBack={() => setActiveReport(null)} />;
       case "activity": return <ActivityLogReport onBack={() => setActiveReport(null)} />;
       case "supervisor": return <SupervisorPerformanceReport onBack={() => setActiveReport(null)} />;
+      case "freelancer_attendance": return <FreelancerAttendanceReport onBack={() => setActiveReport(null)} />;
       default: return null;
     }
   };
