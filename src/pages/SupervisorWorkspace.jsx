@@ -17,6 +17,7 @@ export default function SupervisorWorkspace() {
   const [date, setDate] = useState(istToday());
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
   const [addSlot, setAddSlot] = useState(null);
   const [reassignSlot, setReassignSlot] = useState(null);
@@ -31,6 +32,7 @@ export default function SupervisorWorkspace() {
     try {
       const res = await base44.functions.invoke("getSupervisorWorkspace", { date });
       setData(res.data);
+      setLoadError(null);
       // Once an ended slot is fully marked it is no longer pending, so hide it again.
       const pendingKeys = new Set(
         (res.data?.pending_slots || []).map((p) => `${p.project_id}|${p.slot_code}`)
@@ -42,6 +44,9 @@ export default function SupervisorWorkspace() {
         });
         return next;
       });
+    } catch (err) {
+      // Keep the last good view instead of crashing the page on a failed refresh.
+      setLoadError(err?.response?.data?.error || err?.message || "Could not load your slots.");
     } finally {
       setLoading(false);
     }
@@ -94,6 +99,8 @@ export default function SupervisorWorkspace() {
         status,
       });
       await load();
+    } catch (err) {
+      setLoadError(err?.response?.data?.error || err?.message || "Attendance could not be saved. Please try again.");
     } finally {
       setBusyKey(null);
     }
@@ -123,6 +130,13 @@ export default function SupervisorWorkspace() {
           </Button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          <AlertTriangle className="mt-px h-4 w-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
 
       {loading && !data && (
         <div className="flex items-center justify-center py-16 text-slate-500">

@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { fetchAll, istToday, resolveSupervisor } from '../../shared/supervisor.ts';
-import { isWorkspaceSme, smeNameMatcher } from '../../shared/workspaceAccess.ts';
+import { isWorkspaceSme, smeKeys, smeNameMatcher } from '../../shared/workspaceAccess.ts';
 
 export default async function (req) {
   try {
@@ -39,23 +39,54 @@ export default async function (req) {
     if (isSme) {
       const matchesSme = smeNameMatcher(user, supervisor);
       const seen = new Set(mine.map((row) => row.record_key));
-      const dayAssignments = await fetchAll(
-        base44.asServiceRole.entities.SlotAssignment,
-        { work_date: date },
-        40
-      );
-      assignments = [
-        ...mine,
-        ...dayAssignments.filter((row) => !seen.has(row.record_key) && matchesSme(row.sme_name)),
-      ];
+      const email = String(user?.email || '').trim().toLowerCase();
+      const keys = smeKeys(user, supervisor);
+      // The workbook writes short names ("Yoginder"), so also match the first
+      // word of each key. Names are stored with mixed case, so match them
+      // case-insensitively instead of pulling the whole day's sheet.
+      const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const nameValues = [...new Set([...keys, ...keys.map((key) => key.split(' ')[0])])];
+
+      const [byEmail, byName] = await Promise.all([
+        email
+          ? fetchAll(base44.asServiceRole.entities.SlotAssignment, { work_date: date, sme_email: email })
+          : [],
+        nameValues.length
+          ? fetchAll(base44.asServiceRole.entities.SlotAssignment, {
+              work_date: date,
+              $or: nameValues.map((value) => ({
+                sme_name: { $regex: `^${escapeRegex(value)}`, $options: 'i' },
+              })),
+            })
+          : [],
+      ]);
+
+      const extra = new Map();
+      [...byEmail, ...byName].forEach((row) => {
+        const isMineByEmail = email && String(row.sme_email || '').toLowerCase() === email;
+        if (!seen.has(row.record_key) && (isMineByEmail || matchesSme(row.sme_name))) {
+          extra.set(row.record_key, row);
+        }
+      });
+      assignments = [...mine, ...extra.values()];
     }
+
+    const markKeys = [
+      ...new Set(
+        assignments.map((row) => `${row.project_id}|${date}|${row.slot_code}|${row.freelancer_id}`)
+      ),
+    ];
 
     const [slots, marks, centres] = await Promise.all([
       fetchAll(base44.asServiceRole.entities.WorkSlot, { work_date: date }),
-      fetchAll(
-        base44.asServiceRole.entities.SlotAttendance,
-        isSme ? { work_date: date } : { work_date: date, supervisor_id: identityId }
-      ),
+      isSme
+        ? markKeys.length
+          ? fetchAll(base44.asServiceRole.entities.SlotAttendance, { record_key: { $in: markKeys } })
+          : []
+        : fetchAll(base44.asServiceRole.entities.SlotAttendance, {
+            work_date: date,
+            supervisor_id: identityId,
+          }),
       fetchAll(base44.asServiceRole.entities.CentreMaster, {}),
     ]);
 
@@ -178,6 +209,7 @@ export default async function (req) {
       },
     });
   } catch (error) {
+    console.error('getSupervisorWorkspace failed:', error?.message || error);
     return Response.json({ error: error.message }, { status: 500 });
   }
 }

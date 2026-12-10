@@ -26,12 +26,17 @@ export async function fetchAll(entity, query, maxPages = 10) {
  * alignment record.
  */
 export async function resolveSupervisor(base44, user) {
-  const email = (user?.email || '').toLowerCase();
+  const email = String(user?.email || '').trim();
   if (!email) return null;
+  const lower = email.toLowerCase();
 
-  const exact = await base44.asServiceRole.entities.AlignmentFreelancer.filter({ email: user.email });
-  if (exact?.length) return exact[0];
-
-  const all = await fetchAll(base44.asServiceRole.entities.AlignmentFreelancer, {});
-  return all.find((row) => (row.email || '').toLowerCase() === email) || null;
+  // Targeted lookups only: scanning the whole freelancer master on every page
+  // load and every workspace refresh burned through the shared read budget and
+  // made the workspace fail intermittently.
+  const queries = [{ email }, { email: lower }, { freelancer_id: email }, { freelancer_id: lower }];
+  for (const query of queries) {
+    const rows = await base44.asServiceRole.entities.AlignmentFreelancer.filter(query, '-created_date', 1);
+    if (rows?.length) return rows[0];
+  }
+  return null;
 }
