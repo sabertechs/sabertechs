@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
+
+const getTodayIST = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -27,8 +29,8 @@ export default function ProjectManagement() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [dateFrom, setDateFrom] = useState(getTodayIST);
+  const [dateTo, setDateTo] = useState(getTodayIST);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
   const [errors, setErrors] = useState({});
@@ -416,7 +418,7 @@ export default function ProjectManagement() {
         <DatePicker value={dateFrom} onChange={(v) => { setDateFrom(v); setCurrentPage(1); }} placeholder="From date" className="w-40" />
         <DatePicker value={dateTo} onChange={(v) => { setDateTo(v); setCurrentPage(1); }} placeholder="To date" className="w-40" />
         {(searchQuery || statusFilter !== 'all' || priorityFilter !== 'all' || dateFrom || dateTo) && (
-          <Button variant="ghost" size="sm" className="text-slate-500" onClick={() => { setSearchQuery(''); setStatusFilter('all'); setPriorityFilter('all'); setDateFrom(''); setDateTo(''); setCurrentPage(1); }}>
+          <Button variant="ghost" size="sm" className="text-slate-500" onClick={() => { setSearchQuery(''); setStatusFilter('all'); setPriorityFilter('all'); const today = getTodayIST(); setDateFrom(today); setDateTo(today); setCurrentPage(1); }}>
             Clear Filters
           </Button>
         )}
