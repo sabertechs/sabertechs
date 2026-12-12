@@ -2,6 +2,8 @@ import React, { useState, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO, isAfter } from "date-fns";
+
+const getTodayIST = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 import { fetchAllRecords } from "@/lib/paginatedFetch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,8 +29,8 @@ const PRIORITY_COLORS = {
 };
 
 export default function ProjectAnalytics() {
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom, setDateFrom] = useState(getTodayIST);
+  const [dateTo, setDateTo] = useState(getTodayIST);
   const [workMode, setWorkMode] = useState("all");
   const [priority, setPriority] = useState("all");
 
@@ -418,7 +420,7 @@ export default function ProjectAnalytics() {
           </div>
           {(dateFrom || dateTo || workMode !== "all" || priority !== "all") && (
             <button
-              onClick={() => { setDateFrom(""); setDateTo(""); setWorkMode("all"); setPriority("all"); }}
+              onClick={() => { const today = getTodayIST(); setDateFrom(today); setDateTo(today); setWorkMode("all"); setPriority("all"); }}
               className="text-sm text-indigo-600 hover:underline mt-5"
             >
               Clear filters
