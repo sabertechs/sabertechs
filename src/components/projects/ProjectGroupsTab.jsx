@@ -27,7 +27,18 @@ export default function ProjectGroupsTab({ projectId, project }) {
 
   const { data: acceptedApplications = [] } = useQuery({
     queryKey: ['acceptedApplications', projectId],
-    queryFn: () => base44.entities.ProjectApplication.filter({ project_id: projectId, status: 'accepted' }),
+    queryFn: async () => {
+      const all = [];
+      let skip = 0;
+      const pageSize = 500;
+      while (true) {
+        const batch = await base44.entities.ProjectApplication.filter({ project_id: projectId, status: "accepted" }, "-created_date", pageSize, skip);
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+        skip += pageSize;
+      }
+      return all;
+    },
     enabled: !!projectId
   });
 
