@@ -55,8 +55,27 @@
     "create": {
       "data.freelancer_email": "{{user.email}}"
     },
-    "read": {},
-    "update": {},
-    "delete": {}
+    "read": {
+      "$or": [
+        {
+          "data.freelancer_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "data.project_admin_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    }
   }
 }
