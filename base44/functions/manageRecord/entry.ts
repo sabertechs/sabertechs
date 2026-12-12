@@ -24,19 +24,21 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { entity, action, id, data, ids, filter, context } = body;
+    const { entity, action, id, data, ids, filter, sort, limit, skip, context } = body;
 
     if (!entity || !action) {
       return Response.json({ error: 'Missing entity or action' }, { status: 400 });
     }
 
-    const validActions = ['create', 'update', 'delete', 'bulkCreate', 'bulkUpdate', 'bulkDelete'];
+    const validActions = ['list', 'create', 'update', 'delete', 'bulkCreate', 'bulkUpdate', 'bulkDelete'];
     if (!validActions.includes(action)) {
       return Response.json({ error: `Invalid action: ${action}` }, { status: 400 });
     }
 
     // Map bulk actions to base action for permission lookup
-    const baseAction = (action.startsWith('bulk') ? action.replace('bulk', '').toLowerCase() : action) as 'create' | 'update' | 'delete';
+    const baseAction = (action === 'list'
+      ? 'read'
+      : action.startsWith('bulk') ? action.replace('bulk', '').toLowerCase() : action) as 'create' | 'read' | 'update' | 'delete';
     let permission = getPermission(entity, baseAction, context);
 
     const entityApi = base44.asServiceRole.entities[entity];
@@ -125,6 +127,14 @@ Deno.serve(async (req) => {
     // Perform the operation via asServiceRole (permission already verified)
     let result;
     switch (action) {
+      case 'list': {
+        // Read with the service role after the permission check. A self-service
+        // list is always scoped to the caller's own records.
+        const scopedFilter = { ...(filter || {}) };
+        if (ownershipField) scopedFilter[ownershipField] = user.email;
+        result = await entityApi.filter(scopedFilter, sort, limit, skip);
+        break;
+      }
       case 'create':
         result = await entityApi.create(data);
         break;

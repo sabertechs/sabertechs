@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from "react";
-import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,6 +9,7 @@ import { DollarSign, Download, CheckCircle, Clock, Search, FileSpreadsheet } fro
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { updateEntity, bulkUpdateEntities } from "@/lib/entityMutations";
+import { listEntities, listAllEntities } from "@/lib/entityQueries";
 import { logActivity } from "@/lib/activityLog";
 
 export default function ProjectPayrollTab({ projectId, project }) {
@@ -19,7 +19,7 @@ export default function ProjectPayrollTab({ projectId, project }) {
 
   const { data: rawApplications = [], isLoading } = useQuery({
     queryKey: ['projectApplications', projectId],
-    queryFn: () => base44.entities.ProjectApplication.filter({ project_id: projectId, status: 'accepted' }),
+    queryFn: () => listEntities('ProjectApplication', { project_id: projectId, status: 'accepted' }),
     enabled: !!projectId
   });
 
@@ -33,36 +33,14 @@ export default function ProjectPayrollTab({ projectId, project }) {
   // Fetch project tasks to identify attendance tasks (Selfie / Attendance / Geotag)
   const { data: allTasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
-    queryFn: async () => {
-      const all = [];
-      let skip = 0;
-      const pageSize = 1000;
-      while (true) {
-        const batch = await base44.entities.ProjectTask.filter({ project_id: projectId }, 'created_date', pageSize, skip);
-        all.push(...batch);
-        if (batch.length < pageSize) break;
-        skip += pageSize;
-      }
-      return all;
-    },
+    queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
     enabled: !!projectId
   });
 
   // Fetch all task responses for the project (paginated)
   const { data: responses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
-    queryFn: async () => {
-      const all = [];
-      let skip = 0;
-      const pageSize = 1000;
-      while (true) {
-        const batch = await base44.entities.TaskResponse.filter({ project_id: projectId }, '-created_date', pageSize, skip);
-        all.push(...batch);
-        if (batch.length < pageSize) break;
-        skip += pageSize;
-      }
-      return all;
-    },
+    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
     enabled: !!projectId
   });
 

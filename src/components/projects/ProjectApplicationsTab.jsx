@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,7 +20,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { updateEntity } from "@/lib/entityMutations";
-import { fetchAllRecords } from "@/lib/paginatedFetch";
+import { listAllEntities } from "@/lib/entityQueries";
 import { logActivity } from "@/lib/activityLog";
 
 export default function ProjectApplicationsTab({ projectId, applications, status }) {
@@ -36,7 +35,7 @@ export default function ProjectApplicationsTab({ projectId, applications, status
     mutationFn: async ({ id, status, projectId: pid }) => {
       const app = applications.find(a => a.id === id);
       await updateEntity('ProjectApplication', id, { status });
-      const allApps = await fetchAllRecords(base44.entities.ProjectApplication, { project_id: pid });
+      const allApps = await listAllEntities('ProjectApplication', { project_id: pid });
       const acceptedCount = allApps.filter(a => a.status === 'accepted').length;
       await updateEntity('Project', pid, { filled_slots: acceptedCount });
       logActivity({

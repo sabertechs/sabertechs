@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { listEntities } from "@/lib/entityQueries";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,25 +30,25 @@ export default function ProjectDetails() {
 
   const { data: applications = [] } = useQuery({
     queryKey: ['projectApplications', projectId],
-    queryFn: () => base44.entities.ProjectApplication.filter({ project_id: projectId }),
+    queryFn: () => listEntities('ProjectApplication', { project_id: projectId }),
     enabled: !!projectId
   });
 
   const { data: groups = [] } = useQuery({
     queryKey: ['projectGroups', projectId],
-    queryFn: () => base44.entities.ProjectGroup.filter({ project_id: projectId }),
+    queryFn: () => listEntities('ProjectGroup', { project_id: projectId }),
     enabled: !!projectId
   });
 
   const { data: tasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
-    queryFn: () => base44.entities.ProjectTask.filter({ project_id: projectId }),
+    queryFn: () => listEntities('ProjectTask', { project_id: projectId }),
     enabled: !!projectId
   });
 
   const { data: responses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
-    queryFn: () => base44.entities.TaskResponse.filter({ project_id: projectId }),
+    queryFn: () => listEntities('TaskResponse', { project_id: projectId }),
     enabled: !!projectId
   });
 

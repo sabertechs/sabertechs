@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { format, addDays } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import { createEntity, updateEntity, deleteEntity } from "@/lib/entityMutations";
+import { listEntities, listAllEntities } from "@/lib/entityQueries";
 import { logActivity, diffFields, describeChanges } from "@/lib/activityLog";
 import GroupTaskCard from "./GroupTaskCard";
 
@@ -45,18 +46,7 @@ export default function ProjectTasksTab({ projectId, project }) {
   // filter limit (~100). Paginate through the full set so every member's task is included.
   const { data: tasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
-    queryFn: async () => {
-      const all = [];
-      let skip = 0;
-      const pageSize = 1000;
-      while (true) {
-        const batch = await base44.entities.ProjectTask.filter({ project_id: projectId }, 'created_date', pageSize, skip);
-        all.push(...batch);
-        if (batch.length < pageSize) break;
-        skip += pageSize;
-      }
-      return all;
-    },
+    queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
     enabled: !!projectId
   });
 
@@ -67,33 +57,19 @@ export default function ProjectTasksTab({ projectId, project }) {
 
   const { data: applications = [] } = useQuery({
     queryKey: ['acceptedApplications', projectId],
-    queryFn: () => base44.entities.ProjectApplication.filter({ 
-      project_id: projectId, 
-      status: 'accepted' 
-    }),
+    queryFn: () => listEntities('ProjectApplication', { project_id: projectId, status: 'accepted' }),
     enabled: !!projectId
   });
 
   const { data: groups = [] } = useQuery({
     queryKey: ['projectGroups', projectId],
-    queryFn: () => base44.entities.ProjectGroup.filter({ project_id: projectId }),
+    queryFn: () => listEntities('ProjectGroup', { project_id: projectId }),
     enabled: !!projectId
   });
 
   const { data: responses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
-    queryFn: async () => {
-      const all = [];
-      let skip = 0;
-      const pageSize = 1000;
-      while (true) {
-        const batch = await base44.entities.TaskResponse.filter({ project_id: projectId }, '-created_date', pageSize, skip);
-        all.push(...batch);
-        if (batch.length < pageSize) break;
-        skip += pageSize;
-      }
-      return all;
-    },
+    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
     enabled: !!projectId
   });
 
@@ -209,8 +185,8 @@ export default function ProjectTasksTab({ projectId, project }) {
         // assignee no longer sees any trace of it.
         if (oldAssignee && data.assigned_to && oldAssignee !== data.assigned_to) {
           try {
-            const oldResponses = await base44.entities.TaskResponse.filter({ task_id: id, freelancer_email: oldAssignee });
-            await Promise.all(oldResponses.map(r => base44.entities.TaskResponse.delete(r.id)));
+            const oldResponses = await listEntities('TaskResponse', { task_id: id, freelancer_email: oldAssignee });
+            await Promise.all(oldResponses.map(r => deleteEntity('TaskResponse', r.id)));
           } catch (e) { /* best-effort cleanup */ }
         }
       }

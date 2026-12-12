@@ -13,6 +13,7 @@ import JSZip from "jszip";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { updateEntity } from "@/lib/entityMutations";
+import { listEntities } from "@/lib/entityQueries";
 
 export default function ProjectResponsesTab({ projectId, project }) {
   const queryClient = useQueryClient();
@@ -22,7 +23,7 @@ export default function ProjectResponsesTab({ projectId, project }) {
 
   const { data: allResponses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
-    queryFn: () => base44.entities.TaskResponse.filter({ project_id: projectId }, '-created_date'),
+    queryFn: () => listEntities('TaskResponse', { project_id: projectId }, '-created_date'),
     enabled: !!projectId
   });
 
@@ -39,7 +40,7 @@ export default function ProjectResponsesTab({ projectId, project }) {
 
   const { data: tasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
-    queryFn: () => base44.entities.ProjectTask.filter({ project_id: projectId }),
+    queryFn: () => listEntities('ProjectTask', { project_id: projectId }),
     enabled: !!projectId
   });
 

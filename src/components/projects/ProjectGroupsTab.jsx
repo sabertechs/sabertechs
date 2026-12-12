@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Users, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { createEntity, updateEntity, deleteEntity } from "@/lib/entityMutations";
+import { listEntities, listAllEntities } from "@/lib/entityQueries";
 import { logActivity } from "@/lib/activityLog";
 
 export default function ProjectGroupsTab({ projectId, project }) {
@@ -21,24 +21,13 @@ export default function ProjectGroupsTab({ projectId, project }) {
 
   const { data: groups = [] } = useQuery({
     queryKey: ['projectGroups', projectId],
-    queryFn: () => base44.entities.ProjectGroup.filter({ project_id: projectId }),
+    queryFn: () => listEntities('ProjectGroup', { project_id: projectId }),
     enabled: !!projectId
   });
 
   const { data: acceptedApplications = [] } = useQuery({
     queryKey: ['acceptedApplications', projectId],
-    queryFn: async () => {
-      const all = [];
-      let skip = 0;
-      const pageSize = 500;
-      while (true) {
-        const batch = await base44.entities.ProjectApplication.filter({ project_id: projectId, status: "accepted" }, "-created_date", pageSize, skip);
-        all.push(...batch);
-        if (batch.length < pageSize) break;
-        skip += pageSize;
-      }
-      return all;
-    },
+    queryFn: () => listAllEntities('ProjectApplication', { project_id: projectId, status: 'accepted' }, '-created_date', 500),
     enabled: !!projectId
   });
 

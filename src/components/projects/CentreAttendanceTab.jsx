@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Users, CheckCircle, XCircle, Camera, Send, Loader2, Image as ImageIcon, Calendar } from "lucide-react";
+import { listEntities, listAllEntities } from "@/lib/entityQueries";
 import { toast } from "sonner";
 
 export default function CentreAttendanceTab({ projectId, project }) {
@@ -19,43 +20,21 @@ export default function CentreAttendanceTab({ projectId, project }) {
   // Fetch all tasks for the project (paginated to bypass ~100 record cap)
   const { data: allTasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
-    queryFn: async () => {
-      const all = [];
-      let skip = 0;
-      const pageSize = 1000;
-      while (true) {
-        const batch = await base44.entities.ProjectTask.filter({ project_id: projectId }, 'created_date', pageSize, skip);
-        all.push(...batch);
-        if (batch.length < pageSize) break;
-        skip += pageSize;
-      }
-      return all;
-    },
+    queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
     enabled: !!projectId
   });
 
   // Fetch accepted applications (assigned freelancers)
   const { data: applications = [] } = useQuery({
     queryKey: ['projectApplications-accepted', projectId],
-    queryFn: () => base44.entities.ProjectApplication.filter({ project_id: projectId, status: 'accepted' }),
+    queryFn: () => listEntities('ProjectApplication', { project_id: projectId, status: 'accepted' }),
     enabled: !!projectId
   });
 
   // Fetch all responses for the project (paginated)
   const { data: responses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
-    queryFn: async () => {
-      const all = [];
-      let skip = 0;
-      const pageSize = 1000;
-      while (true) {
-        const batch = await base44.entities.TaskResponse.filter({ project_id: projectId }, '-created_date', pageSize, skip);
-        all.push(...batch);
-        if (batch.length < pageSize) break;
-        skip += pageSize;
-      }
-      return all;
-    },
+    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
     enabled: !!projectId
   });
 

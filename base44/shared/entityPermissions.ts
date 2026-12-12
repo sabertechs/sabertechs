@@ -14,6 +14,7 @@
 
 export interface ActionPerm {
   create?: string | null;
+  read?: string | null;
   update?: string | null;
   delete?: string | null;
 }
@@ -37,10 +38,12 @@ export const ENTITY_PERMISSIONS: Record<string, ActionPerm> = {
   Expense:             { create: 'expenses.team.approve', update: 'expenses.team.approve', delete: 'expenses.team.approve' },
 
   // Projects
-  Project:             { create: 'projects.create',  update: 'projects.edit',   delete: 'projects.delete' },
-  ProjectTask:         { create: 'projects.edit',    update: 'projects.edit',   delete: 'projects.edit' },
-  ProjectGroup:        { create: 'projects.edit',    update: 'projects.edit',   delete: 'projects.edit' },
-  ProjectApplication:  { create: 'projects.edit',    update: 'projects.edit',   delete: 'projects.edit' },
+  Project:             { create: 'projects.create',  read: 'projects.view', update: 'projects.edit',   delete: 'projects.delete' },
+  // Project console reads go through manageRecord: the entity RLS cannot express
+  // "this designation manages projects", so managers would otherwise see nothing.
+  ProjectTask:         { create: 'projects.edit',    read: 'projects.edit', update: 'projects.edit',   delete: 'projects.edit' },
+  ProjectGroup:        { create: 'projects.edit',    read: 'projects.edit', update: 'projects.edit',   delete: 'projects.edit' },
+  ProjectApplication:  { create: 'projects.edit',    read: 'projects.edit', update: 'projects.edit',   delete: 'projects.edit' },
   TaskTemplate:        { create: 'projects.task_templates', update: 'projects.task_templates', delete: 'projects.task_templates' },
 
   // Assets
@@ -68,7 +71,7 @@ export const ENTITY_PERMISSIONS: Record<string, ActionPerm> = {
   FreelancerPayroll:     { create: 'payroll.freelancer.upload', update: 'payroll.freelancer.records', delete: 'payroll.freelancer.records' },
 
   // Task responses (freelancer submissions)
-  TaskResponse:        { create: 'projects.edit', update: 'projects.edit', delete: 'projects.edit' },
+  TaskResponse:        { create: 'projects.edit', read: 'projects.edit', update: 'projects.edit', delete: 'projects.edit' },
 
   // LMS
   TestResult:          { create: 'lms.manage', update: 'lms.manage', delete: 'lms.manage' },
