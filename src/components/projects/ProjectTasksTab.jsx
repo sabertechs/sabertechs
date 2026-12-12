@@ -99,8 +99,18 @@ export default function ProjectTasksTab({ projectId, project }) {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
+      const parent = data.parent_task_id ? tasks.find(t => t.id === data.parent_task_id) : null;
+      const effectiveGroupId = data.group_id || parent?.group_id || "";
+      const effectiveAssignee = data.assigned_to || parent?.assigned_to || "";
+      const group = effectiveGroupId ? groups.find(g => g.id === effectiveGroupId) : null;
+      const assignedEmails = effectiveAssignee
+        ? [effectiveAssignee.toLowerCase()]
+        : (group?.members || []).map(email => email.toLowerCase());
       const baseTask = {
         ...data,
+        group_id: effectiveGroupId,
+        assigned_to: effectiveAssignee,
+        assigned_emails: assignedEmails,
         project_id: projectId,
         project_name: project.name,
         status: 'pending'
@@ -116,6 +126,7 @@ export default function ProjectTasksTab({ projectId, project }) {
           assigned_to: '',
           assigned_to_name: '',
           group_id: data.group_id,
+          assigned_emails: assignedEmails,
         });
 
         logActivity({
@@ -154,8 +165,15 @@ export default function ProjectTasksTab({ projectId, project }) {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data, ids }) => {
+      const selectedGroup = data.group_id ? groups.find(g => g.id === data.group_id) : null;
+      const updateData = {
+        ...data,
+        assigned_emails: data.assigned_to
+          ? [data.assigned_to.toLowerCase()]
+          : (selectedGroup?.members || []).map(email => email.toLowerCase()),
+      };
       if (ids && ids.length > 1) {
-        await Promise.all(ids.map(tid => updateEntity('ProjectTask', tid, data)));
+        await Promise.all(ids.map(tid => updateEntity('ProjectTask', tid, updateData)));
         logActivity({
           module: 'projects',
           action: 'updated',
@@ -168,7 +186,7 @@ export default function ProjectTasksTab({ projectId, project }) {
       } else {
         const oldTask = tasks.find(t => t.id === id);
         const oldAssignee = oldTask?.assigned_to;
-        await updateEntity('ProjectTask', id, data);
+        await updateEntity('ProjectTask', id, updateData);
         const changes = diffFields(oldTask, data, [
           'title', 'description', 'task_type', 'due_date', 'priority', 'status',
           'progress_percentage', 'assigned_to_name', 'is_required'
