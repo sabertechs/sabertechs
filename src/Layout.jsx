@@ -287,11 +287,15 @@ export default function Layout({ children, currentPageName }) {
     );
   }
 
-  // Freelancers must never inherit staff project-management screens from a
-  // stale or mis-synced designation. Their project access is limited to the
-  // freelancer self-service experience.
-  if (isFreelancerUser && ["ProjectManagement", "ProjectDetails", "ProjectAnalytics", "TaskTemplates"].includes(currentPageName)) {
-    return <Navigate to={createPageUrl("FreelancerProjects")} replace />;
+  // Contractual users are freelancers, even if a stale Employee designation
+  // still says Team Lead or another staff role. Allow only freelancer self-service
+  // routes plus the explicitly assigned Supervisor Workspace.
+  const freelancerAllowedPages = new Set([
+    "FreelancerDashboard", "FreelancerProjects", "SupervisorWorkspace",
+    "OtpSearch", "MyPayslips", "FreelancerPayrollView", "CompanyFeed"
+  ]);
+  if (isFreelancerUser && !freelancerAllowedPages.has(currentPageName)) {
+    return <Navigate to={createPageUrl("FreelancerDashboard")} replace />;
   }
 
   // Route protection: hidden sidebar items must not be directly accessible by
