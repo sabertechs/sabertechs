@@ -27,6 +27,8 @@ export default async function (req: Request): Promise<Response> {
     const TIME_BUDGET_MS = 25000; // 25-second self-imposed budget
     const startTime = Date.now();
 
+    const permissionRows = await base44.asServiceRole.entities.DesignationPermission.list("display_order");
+
     let skip = startSkip;
     let synced = 0;
     let alreadyInSync = 0;
@@ -51,7 +53,7 @@ export default async function (req: Request): Promise<Response> {
       for (const emp of empBatch) {
         const email = emp.email?.toString().trim().toLowerCase();
         if (email) {
-          empMap[email] = getEmployeePermissionData(emp);
+          empMap[email] = getEmployeePermissionData(emp, permissionRows);
           batchEmails.push(email);
         }
       }
