@@ -287,6 +287,13 @@ export default function Layout({ children, currentPageName }) {
     );
   }
 
+  // Freelancers must never inherit staff project-management screens from a
+  // stale or mis-synced designation. Their project access is limited to the
+  // freelancer self-service experience.
+  if (isFreelancerUser && ["ProjectManagement", "ProjectDetails", "ProjectAnalytics", "TaskTemplates"].includes(currentPageName)) {
+    return <Navigate to={createPageUrl("FreelancerProjects")} replace />;
+  }
+
   // Route protection: hidden sidebar items must not be directly accessible by
   // URL. Uses the same central resolver (can) as the sidebar.
   // Supervisor Workspace: only admin-selected supervisors (or an explicit
