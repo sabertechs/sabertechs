@@ -62,20 +62,43 @@
         },
         {
           "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
             "data.project_admin_access": true
           }
         }
       ]
     },
     "update": {
-      "user_condition": {
-        "data.project_admin_access": true
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.project_admin_access": true
+          }
+        }
+      ]
     },
     "delete": {
-      "user_condition": {
-        "data.project_admin_access": true
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.project_admin_access": true
+          }
+        }
+      ]
     }
   }
 }
