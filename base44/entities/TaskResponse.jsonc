@@ -68,6 +68,11 @@
         },
         {
           "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
             "data.project_admin_access": true
           }
         }
@@ -77,9 +82,18 @@
       "data.freelancer_email": "{{user.email}}"
     },
     "delete": {
-      "user_condition": {
-        "data.project_admin_access": true
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.project_admin_access": true
+          }
+        }
+      ]
     }
   }
 }
