@@ -58,9 +58,28 @@
     "response_type"
   ],
   "rls": {
-    "create": {},
-    "read": {},
-    "update": {},
-    "delete": {}
+    "create": {
+      "data.freelancer_email": "{{user.email}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "data.freelancer_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "data.project_admin_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "data.freelancer_email": "{{user.email}}"
+    },
+    "delete": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    }
   }
 }
