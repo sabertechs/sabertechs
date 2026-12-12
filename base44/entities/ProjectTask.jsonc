@@ -19,6 +19,13 @@
     "assigned_to_name": {
       "type": "string"
     },
+    "assigned_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Normalized email allowlist for group members assigned to this task"
+    },
     "parent_task_id": {
       "type": "string",
       "description": "Parent task ID for sub-tasks"
@@ -85,9 +92,39 @@
     "task_type"
   ],
   "rls": {
-    "create": {},
-    "read": {},
-    "update": {},
-    "delete": {}
+    "create": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.assigned_to": "{{user.email}}"
+        },
+        {
+          "data.assigned_emails": {
+            "$in": [
+              "{{user.email}}"
+            ]
+          }
+        },
+        {
+          "user_condition": {
+            "data.project_admin_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    }
   }
 }
