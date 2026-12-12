@@ -30,9 +30,36 @@
     "group_name"
   ],
   "rls": {
-    "create": {},
-    "read": {},
-    "update": {},
-    "delete": {}
+    "create": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.members": {
+            "$in": [
+              "{{user.email}}"
+            ]
+          }
+        },
+        {
+          "user_condition": {
+            "data.project_admin_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.project_admin_access": true
+      }
+    }
   }
 }
