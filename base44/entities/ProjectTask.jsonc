@@ -127,6 +127,12 @@
           "user_condition": {
             "data.project_admin_access": true
           }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Team Lead",
+            "data.employment_type": "permanent"
+          }
         }
       ]
     },
