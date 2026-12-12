@@ -51,12 +51,20 @@ export default function FreelancerTasksView({ projectId, userEmail, userName }) 
     .filter(g => g.members?.includes(userEmail))
     .map(g => g.id);
 
-  // Show tasks that are: assigned directly to user, assigned to user's group, or unassigned (for all)
-  const tasks = allTasks.filter(t =>
-    t.assigned_to === userEmail ||
-    (t.group_id && userGroupIds.includes(t.group_id)) ||
-    (!t.assigned_to && !t.group_id)
-  );
+  // A freelancer sees only their own work: tasks assigned directly to them or to
+  // one of their groups. Unassigned tasks belong to nobody, so they are no
+  // longer shown to the whole project. Sub-tasks follow their parent task.
+  const myEmail = userEmail?.toLowerCase();
+  const isMine = (t) => {
+    if (t.assigned_to && t.assigned_to.toLowerCase() === myEmail) return true;
+    return !!(t.group_id && userGroupIds.includes(t.group_id));
+  };
+  const mineIds = new Set(allTasks.filter(isMine).map(t => t.id));
+  const tasks = allTasks.filter(t => {
+    if (isMine(t)) return true;
+    if (!t.assigned_to && !t.group_id && t.parent_task_id) return mineIds.has(t.parent_task_id);
+    return false;
+  });
 
   const { data: responses = [] } = useQuery({
     queryKey: ['myTaskResponses', projectId, userEmail],

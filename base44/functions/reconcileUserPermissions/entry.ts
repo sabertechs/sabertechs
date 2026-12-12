@@ -77,10 +77,10 @@ export default async function (req: Request): Promise<Response> {
         }
         noUserAccount += batchEmails.length - users.length;
 
-        // Bulk update mismatched users in this batch
-        if (toUpdate.length > 0) {
-          await base44.asServiceRole.entities.User.bulkUpdate(toUpdate);
-          synced += toUpdate.length;
+        // User records reject bulkUpdate, so write them one at a time.
+        for (const upd of toUpdate) {
+          await base44.asServiceRole.entities.User.update(upd.id, { data: upd.data });
+          synced++;
         }
       }
 
@@ -110,6 +110,9 @@ export default async function (req: Request): Promise<Response> {
       elapsed_ms: Date.now() - startTime,
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json(
+      { error: error?.message || JSON.stringify(error) },
+      { status: 500 }
+    );
   }
 }

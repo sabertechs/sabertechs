@@ -143,7 +143,13 @@ export default function Layout({ children, currentPageName }) {
   const isAdmin = user?.data?.designation?.toLowerCase() === 'admin';
   // Way 1: permission source is user.data (designation + employment_type), not the Employee record.
   const perms = useMemo(() => getEffectivePermissions(user, designationPermissions), [user, designationPermissions]);
-  const isFreelancerUser = useMemo(() => isFreelancer(user), [user]);
+  // Fall back to the Employee record: if User.data.employment_type has not been
+  // synced yet, the HR record still identifies the person as a freelancer, so
+  // they never inherit staff (management) navigation and pages.
+  const isFreelancerUser = useMemo(
+    () => isFreelancer(user) || employeeData?.employment_type === 'contractual',
+    [user, employeeData]
+  );
   const can = useCallback((permission) => isAdmin || resolveCan(perms, permission), [isAdmin, perms]);
   const canSupervisorWorkspace =
     isAdmin || !!supervisorAccess?.is_supervisor || resolveCan(perms, 'attendance.supervisor_workspace');
@@ -291,6 +297,13 @@ export default function Layout({ children, currentPageName }) {
 
   if (currentPageName === 'SmeWorkspace' && !canSmeWorkspace) {
     return <Navigate to={createPageUrl(getDesignationDashboard(user, perms))} replace />;
+  }
+
+  // Management project console is staff-only. Freelancers work from their own
+  // project + task views and must never open the full project (all tasks,
+  // applications, groups, responses, payroll) by URL.
+  if (isFreelancerUser && ['ProjectManagement', 'ProjectDetails', 'ProjectAnalytics', 'TaskTemplates'].includes(currentPageName)) {
+    return <Navigate to={createPageUrl('FreelancerProjects')} replace />;
   }
 
   const requiredPerm = PAGE_PERMISSIONS[currentPageName];

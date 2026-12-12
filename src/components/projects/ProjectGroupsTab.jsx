@@ -17,6 +17,7 @@ export default function ProjectGroupsTab({ projectId, project }) {
   const [showDialog, setShowDialog] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [managingGroup, setManagingGroup] = useState(null); // group being managed
+  const [draftMembers, setDraftMembers] = useState([]); // unsaved selection
 
   const { data: groups = [] } = useQuery({
     queryKey: ['projectGroups', projectId],
@@ -73,7 +74,7 @@ export default function ProjectGroupsTab({ projectId, project }) {
     }
   });
 
-  const updateMembersMutation = useMutation({
+  const saveMembersMutation = useMutation({
     mutationFn: async ({ id, members }) => {
       const group = groups.find(g => g.id === id);
       const result = await updateEntity('ProjectGroup', id, { members });
@@ -91,21 +92,33 @@ export default function ProjectGroupsTab({ projectId, project }) {
     },
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries(['projectGroups']);
-      // Refresh managing group state
-      setManagingGroup(prev => prev ? { ...prev, members: vars.members } : null);
-      toast.success('Members updated');
+      setManagingGroup(null);
+      setDraftMembers([]);
+      toast.success(`Members updated — ${vars.members.length} selected`);
     }
   });
 
+  // Selection stays local until Save: one write per session instead of one per
+  // click, which previously raced and could persist a stale (shorter) list.
+  const openManage = (group) => {
+    setManagingGroup(group);
+    setDraftMembers(group.members || []);
+  };
+
+  const closeManage = () => {
+    setManagingGroup(null);
+    setDraftMembers([]);
+  };
+
   const toggleMember = (email) => {
+    setDraftMembers(prev =>
+      prev.includes(email) ? prev.filter(e => e !== email) : [...prev, email]
+    );
+  };
+
+  const handleSaveMembers = () => {
     if (!managingGroup) return;
-    const current = managingGroup.members || [];
-    const updated = current.includes(email)
-      ? current.filter(e => e !== email)
-      : [...current, email];
-    const updatedGroup = { ...managingGroup, members: updated };
-    setManagingGroup(updatedGroup);
-    updateMembersMutation.mutate({ id: managingGroup.id, members: updated });
+    saveMembersMutation.mutate({ id: managingGroup.id, members: draftMembers });
   };
 
   const handleCreate = () => {
@@ -152,7 +165,7 @@ export default function ProjectGroupsTab({ projectId, project }) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => setManagingGroup(group)}
+                          onClick={() => openManage(group)}
                           className="text-green-600"
                           title="Manage Members"
                         >
@@ -192,17 +205,22 @@ export default function ProjectGroupsTab({ projectId, project }) {
       </Card>
 
       {/* Manage Members Dialog */}
-      <Dialog open={!!managingGroup} onOpenChange={(open) => !open && setManagingGroup(null)}>
+      <Dialog open={!!managingGroup} onOpenChange={(open) => !open && closeManage()}>
         <DialogContent className="max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Manage Members — {managingGroup?.group_name}</DialogTitle>
+            <DialogTitle>
+              Manage Members — {managingGroup?.group_name}
+              <span className="ml-2 text-sm font-normal text-slate-500">
+                {draftMembers.length} selected
+              </span>
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-4">
             {acceptedApplications.length === 0 ? (
               <p className="text-sm text-slate-500 text-center py-4">No accepted freelancers yet</p>
             ) : (
               acceptedApplications.map((app) => {
-                const isMember = managingGroup?.members?.includes(app.freelancer_email);
+                const isMember = draftMembers.includes(app.freelancer_email);
                 return (
                   <div key={app.id} className="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:bg-slate-50">
                     <div>
@@ -223,7 +241,16 @@ export default function ProjectGroupsTab({ projectId, project }) {
             )}
           </div>
           <DialogFooter>
-            <Button onClick={() => setManagingGroup(null)}>Done</Button>
+            <Button variant="outline" onClick={closeManage} disabled={saveMembersMutation.isPending}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveMembers}
+              disabled={saveMembersMutation.isPending}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {saveMembersMutation.isPending ? 'Saving...' : `Save Members (${draftMembers.length})`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
