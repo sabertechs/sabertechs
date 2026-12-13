@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { listEntities } from "@/lib/entityQueries";
+import { listAllEntities } from "@/lib/entityQueries";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,26 +30,38 @@ export default function ProjectDetails() {
 
   const { data: applications = [] } = useQuery({
     queryKey: ['projectApplications', projectId],
-    queryFn: () => listEntities('ProjectApplication', { project_id: projectId }),
-    enabled: !!projectId
+    queryFn: () => listAllEntities('ProjectApplication', { project_id: projectId }, '-created_date'),
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
   const { data: groups = [] } = useQuery({
     queryKey: ['projectGroups', projectId],
-    queryFn: () => listEntities('ProjectGroup', { project_id: projectId }),
-    enabled: !!projectId
+    queryFn: () => listAllEntities('ProjectGroup', { project_id: projectId }, '-created_date'),
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
   const { data: tasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
-    queryFn: () => listEntities('ProjectTask', { project_id: projectId }),
-    enabled: !!projectId
+    queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
   const { data: responses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
-    queryFn: () => listEntities('TaskResponse', { project_id: projectId }),
-    enabled: !!projectId
+    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
   const acceptedCount = applications.filter(a => a.status === 'accepted').length;
