@@ -13,7 +13,7 @@ import JSZip from "jszip";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { updateEntity } from "@/lib/entityMutations";
-import { listEntities } from "@/lib/entityQueries";
+import { listAllEntities } from "@/lib/entityQueries";
 
 export default function ProjectResponsesTab({ projectId, project }) {
   const queryClient = useQueryClient();
@@ -23,8 +23,11 @@ export default function ProjectResponsesTab({ projectId, project }) {
 
   const { data: allResponses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
-    queryFn: () => listEntities('TaskResponse', { project_id: projectId }, '-created_date'),
-    enabled: !!projectId
+    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
   // Deduplicate: show only the latest response per (task_id + freelancer_email) pair
@@ -40,22 +43,16 @@ export default function ProjectResponsesTab({ projectId, project }) {
 
   const { data: tasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
-    queryFn: () => listEntities('ProjectTask', { project_id: projectId }),
-    enabled: !!projectId
+    queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
-  // Auto-fix: mark tasks as completed if they have an approved response but status isn't completed
-  React.useEffect(() => {
-    if (!responses.length || !tasks.length) return;
-    const approvedResponses = responses.filter(r => r.status === 'approved');
-    approvedResponses.forEach(async (r) => {
-      const task = tasks.find(t => t.id === r.task_id);
-      if (task && (task.status !== 'completed' || task.progress_percentage !== 100)) {
-      await updateEntity('ProjectTask', task.id, { status: 'completed', progress_percentage: 100 });
-        queryClient.invalidateQueries(['projectTasks']);
-      }
-    });
-  }, [responses, tasks]);
+  // Task completion is handled once in the approval mutation below.
+  // Do not run a per-response repair loop on every render: large projects can
+  // otherwise trigger hundreds of writes and repeated query refreshes.
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status, notes, taskId }) => {
@@ -69,8 +66,10 @@ export default function ProjectResponsesTab({ projectId, project }) {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['taskResponses']);
-      queryClient.invalidateQueries(['projectTasks']);
+      // Refresh only this project's two affected datasets, not every project's
+      // response/task queries in the application.
+      queryClient.invalidateQueries({ queryKey: ['taskResponses', projectId], exact: true });
+      queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
       setSelectedResponse(null);
       setAdminNotes('');
       toast.success('Response updated');
