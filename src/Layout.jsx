@@ -141,8 +141,25 @@ export default function Layout({ children, currentPageName }) {
   });
 
   const isAdmin = user?.data?.designation?.toLowerCase() === 'admin';
-  // Way 1: permission source is user.data (designation + employment_type), not the Employee record.
-  const perms = useMemo(() => getEffectivePermissions(user, designationPermissions), [user, designationPermissions]);
+  // Recover project permissions for active permanent Team Leads if User.data
+  // has not yet been reconciled from the Employee source record.
+  const permissionUser = useMemo(() => {
+    if (employeeData?.status === 'active' &&
+        employeeData?.designation?.toLowerCase() === 'team lead' &&
+        employeeData?.employment_type === 'permanent') {
+      return {
+        ...user,
+        data: {
+          ...(user?.data || {}),
+          designation: 'Team Lead',
+          employment_type: 'permanent',
+          department: employeeData.department || user?.data?.department,
+        },
+      };
+    }
+    return user;
+  }, [user, employeeData]);
+  const perms = useMemo(() => getEffectivePermissions(permissionUser, designationPermissions), [permissionUser, designationPermissions]);
   // Fall back to the Employee record: if User.data.employment_type has not been
   // synced yet, the HR record still identifies the person as a freelancer, so
   // they never inherit staff (management) navigation and pages.
