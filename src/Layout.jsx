@@ -167,7 +167,14 @@ export default function Layout({ children, currentPageName }) {
     () => isFreelancer(user) || employeeData?.employment_type === 'contractual',
     [user, employeeData]
   );
-  const can = useCallback((permission) => isAdmin || resolveCan(perms, permission), [isAdmin, perms]);
+  const isPermanentTeamLead = employeeData?.status === 'active' &&
+    employeeData?.designation?.trim()?.toLowerCase() === 'team lead' &&
+    employeeData?.employment_type?.trim()?.toLowerCase() === 'permanent';
+  const can = useCallback((permission) =>
+    isAdmin ||
+    (isPermanentTeamLead && typeof permission === 'string' && permission.startsWith('projects.')) ||
+    resolveCan(perms, permission),
+  [isAdmin, isPermanentTeamLead, perms]);
   const canSupervisorWorkspace =
     isAdmin || !!supervisorAccess?.is_supervisor || resolveCan(perms, 'attendance.supervisor_workspace');
   const canSmeWorkspace = isAdmin || !!supervisorAccess?.is_sme;
