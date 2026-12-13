@@ -47,7 +47,10 @@ export default function ProjectTasksTab({ projectId, project }) {
   const { data: tasks = [] } = useQuery({
     queryKey: ['projectTasks', projectId],
     queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
-    enabled: !!projectId
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
   const { data: taskTemplates = [] } = useQuery({
@@ -70,7 +73,10 @@ export default function ProjectTasksTab({ projectId, project }) {
   const { data: responses = [] } = useQuery({
     queryKey: ['taskResponses', projectId],
     queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
-    enabled: !!projectId
+    enabled: !!projectId,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    retry: false
   });
 
   const createMutation = useMutation({
