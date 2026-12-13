@@ -54,6 +54,9 @@ export default function ProjectApplicationsTab({ projectId, applications, status
       queryClient.invalidateQueries(['project']);
       queryClient.invalidateQueries(['allApplications']);
       toast.success('Application status updated');
+    },
+    onError: (error) => {
+      toast.error(error?.message || error?.response?.data?.error || 'Could not update application. Please try again.');
     }
   });
 
@@ -61,6 +64,9 @@ export default function ProjectApplicationsTab({ projectId, applications, status
     mutationFn: ({ id, rating }) => updateEntity('ProjectApplication', id, { rating }),
     onSuccess: () => {
       queryClient.invalidateQueries(['projectApplications']);
+    },
+    onError: (error) => {
+      toast.error(error?.message || error?.response?.data?.error || 'Could not update rating. Please try again.');
     }
   });
 
