@@ -276,6 +276,32 @@ export default function ProjectAnalytics() {
     };
   }, [filtered, tasksByProject]);
 
+  // Supervisor-level project performance using the supervisor selected on each project.
+  const supervisorPerformance = useMemo(() => {
+    const map = {};
+    filtered.forEach(project => {
+      const key = (project.supervisor_email || project.supervisor_name || '').trim();
+      if (!key) return;
+      if (!map[key]) map[key] = {
+        key, supervisor: project.supervisor_name || project.supervisor_email,
+        email: project.supervisor_email || '', projects: 0, completedProjects: 0,
+        totalTasks: 0, completedTasks: 0, acceptedFreelancers: 0, approvedResponses: 0
+      };
+      const row = map[key];
+      row.projects += 1;
+      if (project.status === 'completed') row.completedProjects += 1;
+      const taskStats = tasksByProject[project.id] || { total: 0, completed: 0 };
+      row.totalTasks += taskStats.total;
+      row.completedTasks += taskStats.completed;
+      row.acceptedFreelancers += (acceptedByProject[project.id] || []).length;
+      row.approvedResponses += allResponses.filter(r => r.project_id === project.id && r.status === 'approved').length;
+    });
+    return Object.values(map).map(row => ({
+      ...row,
+      taskCompletionPct: row.totalTasks ? Math.round(row.completedTasks / row.totalTasks * 100) : 0
+    })).sort((a, b) => b.taskCompletionPct - a.taskCompletionPct || b.projects - a.projects);
+  }, [filtered, tasksByProject, acceptedByProject, allResponses]);
+
   // Center performance (group by location)
   const centerPerformance = useMemo(() => {
     const map = {};
@@ -803,6 +829,46 @@ export default function ProjectAnalytics() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Supervisor Performance */}
+      <Card className="border border-slate-200">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold text-slate-700">Supervisor-wise Project Performance</CardTitle>
+          <p className="text-xs text-slate-500">Metrics are grouped by the supervisor assigned to each project in the selected date range.</p>
+        </CardHeader>
+        <CardContent>
+          {supervisorPerformance.length === 0 ? (
+            <p className="text-sm text-slate-400 py-4 text-center">No supervisor assignments found for this date range.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b bg-slate-50">
+                  <th className="text-left px-3 py-2">Supervisor</th>
+                  <th className="text-right px-3 py-2">Projects</th>
+                  <th className="text-right px-3 py-2">Completed</th>
+                  <th className="text-right px-3 py-2">Accepted Freelancers</th>
+                  <th className="text-right px-3 py-2">Tasks</th>
+                  <th className="text-right px-3 py-2">Completed Tasks</th>
+                  <th className="text-right px-3 py-2">Task Completion</th>
+                  <th className="text-right px-3 py-2">Approved Responses</th>
+                </tr></thead>
+                <tbody>{supervisorPerformance.map(row => (
+                  <tr key={row.key} className="border-b border-slate-50">
+                    <td className="px-3 py-2"><div className="font-medium text-slate-800">{row.supervisor}</div><div className="text-xs text-slate-400">{row.email}</div></td>
+                    <td className="px-3 py-2 text-right">{row.projects}</td>
+                    <td className="px-3 py-2 text-right">{row.completedProjects}</td>
+                    <td className="px-3 py-2 text-right">{row.acceptedFreelancers}</td>
+                    <td className="px-3 py-2 text-right">{row.totalTasks}</td>
+                    <td className="px-3 py-2 text-right text-green-600">{row.completedTasks}</td>
+                    <td className="px-3 py-2 text-right font-semibold">{row.taskCompletionPct}%</td>
+                    <td className="px-3 py-2 text-right">{row.approvedResponses}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Center Performance */}
       {centerPerformance.length > 0 && (
