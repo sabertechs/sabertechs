@@ -47,9 +47,28 @@ export function usePermissions() {
   }, []);
 
   // Permissions resolve from user.data (Way 1) — never from the Employee record.
+  // Employee remains the authoritative HR record for recovering a missing
+  // Team Lead designation during auth-permission sync delays. Only active,
+  // permanent Team Leads receive this fallback; contractual freelancers do not.
+  const permissionUser = useMemo(() => {
+    if (employee?.status === 'active' &&
+        employee?.designation?.toLowerCase() === 'team lead' &&
+        employee?.employment_type === 'permanent') {
+      return {
+        ...user,
+        data: {
+          ...(user?.data || {}),
+          designation: 'Team Lead',
+          employment_type: 'permanent',
+        },
+      };
+    }
+    return user;
+  }, [user, employee]);
+
   const permissions = useMemo(
-    () => getEffectivePermissions(user, designationPermissions),
-    [user, designationPermissions]
+    () => getEffectivePermissions(permissionUser, designationPermissions),
+    [permissionUser, designationPermissions]
   );
 
   const freelancer = useMemo(() => isFreelancer(user), [user]);
