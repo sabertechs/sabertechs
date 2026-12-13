@@ -74,6 +74,9 @@ export default function ProjectResponsesTab({ projectId, project }) {
       setSelectedResponse(null);
       setAdminNotes('');
       toast.success('Response updated');
+    },
+    onError: (error) => {
+      toast.error(error?.message || error?.response?.data?.error || 'Could not update response. Please try again.');
     }
   });
 
