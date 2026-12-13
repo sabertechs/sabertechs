@@ -369,6 +369,7 @@ export default function ProjectResponsesTab({ projectId, project }) {
                           <div className="flex gap-2">
                             <Button
                               size="sm"
+                              disabled={updateStatusMutation.isPending}
                               onClick={() => updateStatusMutation.mutate({ 
                                 id: response.id, 
                                 status: 'approved',
@@ -450,6 +451,7 @@ export default function ProjectResponsesTab({ projectId, project }) {
           <DialogFooter>
             <Button variant="outline" onClick={() => setSelectedResponse(null)}>Cancel</Button>
             <Button 
+              disabled={updateStatusMutation.isPending}
               onClick={() => updateStatusMutation.mutate({
                 id: selectedResponse?.id,
                 status: 'resubmit_required',
