@@ -136,7 +136,8 @@ export default function ProjectTasksTab({ projectId, project }) {
       setShowSubTaskDialog(false);
       resetForm();
       toast.success('Task created');
-    }
+    },
+    onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not create task. Please try again.')
   });
 
   const updateMutation = useMutation({
@@ -200,7 +201,8 @@ export default function ProjectTasksTab({ projectId, project }) {
       setEditingGroupIds([]);
       resetForm();
       toast.success('Task updated');
-    }
+    },
+    onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not update task. Please try again.')
   });
 
   const deleteMutation = useMutation({
@@ -221,7 +223,8 @@ export default function ProjectTasksTab({ projectId, project }) {
     onSuccess: () => {
       queryClient.invalidateQueries(['projectTasks']);
       toast.success('Task deleted');
-    }
+    },
+    onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not delete task. Please try again.')
   });
 
   const deleteGroupMutation = useMutation({
@@ -240,7 +243,8 @@ export default function ProjectTasksTab({ projectId, project }) {
     onSuccess: () => {
       queryClient.invalidateQueries(['projectTasks']);
       toast.success('Group task deleted for all members');
-    }
+    },
+    onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not delete group task. Please try again.')
   });
 
   const resetForm = () => {
@@ -404,7 +408,8 @@ export default function ProjectTasksTab({ projectId, project }) {
     onSuccess: () => {
       queryClient.invalidateQueries(['projectTasks']);
       toast.success('Assignment removed');
-    }
+    },
+    onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not remove assignment. Please try again.')
   });
 
   // Separate main tasks and sub-tasks
