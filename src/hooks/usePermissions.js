@@ -77,10 +77,15 @@ export function usePermissions() {
     [user]
   );
 
+  const isPermanentTeamLead = employee?.status === 'active' &&
+    employee?.designation?.trim()?.toLowerCase() === 'team lead' &&
+    employee?.employment_type?.trim()?.toLowerCase() === 'permanent';
+
   const can = useMemo(() => (permission) => {
     if (isAdmin) return true; // Admin designation has full access
+    if (isPermanentTeamLead && typeof permission === 'string' && permission.startsWith('projects.')) return true;
     return resolveCan(permissions, permission);
-  }, [permissions, isAdmin]);
+  }, [permissions, isAdmin, isPermanentTeamLead]);
 
   return { can, permissions, user, employee, isFreelancer: freelancer, isAdmin, designationLevel, loading };
 }
