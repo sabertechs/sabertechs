@@ -285,7 +285,7 @@ export default function ProjectAnalytics() {
       if (!map[key]) map[key] = {
         key, supervisor: project.supervisor_name || project.supervisor_email,
         email: project.supervisor_email || '', projects: 0, completedProjects: 0,
-        totalTasks: 0, completedTasks: 0, acceptedFreelancers: 0, approvedResponses: 0
+        totalTasks: 0, completedTasks: 0, acceptedFreelancers: 0, approvedResponses: 0, pendingApproveResponses: 0
       };
       const row = map[key];
       row.projects += 1;
@@ -295,6 +295,7 @@ export default function ProjectAnalytics() {
       row.completedTasks += taskStats.completed;
       row.acceptedFreelancers += (acceptedByProject[project.id] || []).length;
       row.approvedResponses += allResponses.filter(r => r.project_id === project.id && r.status === 'approved').length;
+      row.pendingApproveResponses += allResponses.filter(r => r.project_id === project.id && r.status === 'submitted').length;
     });
     return Object.values(map).map(row => ({
       ...row,
@@ -503,84 +504,6 @@ export default function ProjectAnalytics() {
           </CardContent>
         </Card>
 
-        {/* Completed On Time vs Overdue */}
-        <Card className="border border-slate-200">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-slate-700">Completed: On Time vs Overdue</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {onTimeData.length === 0 ? (
-              <div className="h-48 flex items-center justify-center text-slate-400 text-sm">No completed projects</div>
-            ) : (
-              <ResponsiveContainer width="100%" height={220}>
-                <PieChart>
-                  <Pie
-                    data={onTimeData}
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={80}
-                    dataKey="value"
-                    label={({ name, value }) => `${name}: ${value}`}
-                    labelLine={false}
-                  >
-                    {onTimeData.map((entry, i) => (
-                      <Cell key={i} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Charts Row 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* Work Mode & Priority Split */}
-        <div className="space-y-4">
-          <Card className="border border-slate-200">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-base font-semibold text-slate-700">Work Type Split</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={90}>
-                <PieChart>
-                  <Pie data={workModeChartData} cx="50%" cy="50%" outerRadius={38} dataKey="value" label={({ name, value }) => `${name}: ${value}`} labelLine={false}>
-                    <Cell fill="#6366f1" />
-                    <Cell fill="#a855f7" />
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-          <Card className="border border-slate-200">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-base font-semibold text-slate-700">Priority Breakdown</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {priorityChartData.map((d) => (
-                  <div key={d.name} className="flex items-center gap-3">
-                    <span className="w-16 text-xs capitalize text-slate-600">{d.name}</span>
-                    <div className="flex-1 bg-slate-100 rounded-full h-3">
-                      <div
-                        className="h-3 rounded-full transition-all"
-                        style={{
-                          width: `${metrics.total ? (d.count / metrics.total) * 100 : 0}%`,
-                          backgroundColor: d.fill,
-                        }}
-                      />
-                    </div>
-                    <span className="text-xs font-semibold text-slate-700 w-6 text-right">{d.count}</span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
       {/* Manpower & Centre Attendance */}
@@ -851,6 +774,7 @@ export default function ProjectAnalytics() {
                   <th className="text-right px-3 py-2">Completed Tasks</th>
                   <th className="text-right px-3 py-2">Task Completion</th>
                   <th className="text-right px-3 py-2">Approved Responses</th>
+                  <th className="text-right px-3 py-2">Pending Approvals</th>
                 </tr></thead>
                 <tbody>{supervisorPerformance.map(row => (
                   <tr key={row.key} className="border-b border-slate-50">
@@ -862,6 +786,7 @@ export default function ProjectAnalytics() {
                     <td className="px-3 py-2 text-right text-green-600">{row.completedTasks}</td>
                     <td className="px-3 py-2 text-right font-semibold">{row.taskCompletionPct}%</td>
                     <td className="px-3 py-2 text-right">{row.approvedResponses}</td>
+                    <td className="px-3 py-2 text-right font-semibold text-amber-600">{row.pendingApproveResponses}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -924,58 +849,6 @@ export default function ProjectAnalytics() {
         </Card>
       )}
 
-      {/* Project list summary */}
-      <Card className="border border-slate-200">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-semibold text-slate-700">Filtered Projects Summary</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50">
-                  <th className="text-left px-3 py-2 text-slate-500 font-medium">Name</th>
-                  <th className="text-left px-3 py-2 text-slate-500 font-medium">Status</th>
-                  <th className="text-left px-3 py-2 text-slate-500 font-medium">Priority</th>
-                  <th className="text-left px-3 py-2 text-slate-500 font-medium">Mode</th>
-                  <th className="text-left px-3 py-2 text-slate-500 font-medium">Start</th>
-                  <th className="text-left px-3 py-2 text-slate-500 font-medium">End</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.slice(0, 20).map((p) => (
-                  <tr key={p.id} className="border-b border-slate-50 hover:bg-slate-50">
-                    <td className="px-3 py-2 font-medium text-slate-800 max-w-xs truncate">{p.name}</td>
-                    <td className="px-3 py-2">
-                      <Badge style={{ backgroundColor: STATUS_COLORS[p.status], color: "#fff" }} className="capitalize text-xs">
-                        {p.status?.replace("_", " ")}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2 capitalize text-slate-600">{p.priority || "—"}</td>
-                    <td className="px-3 py-2 text-slate-600 capitalize">{p.work_mode?.replace("_", " ")}</td>
-                    <td className="px-3 py-2 text-slate-500">
-                      {p.start_date ? format(parseISO(p.start_date), "dd MMM yy") : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-slate-500">
-                      {p.end_date ? format(parseISO(p.end_date), "dd MMM yy") : "—"}
-                    </td>
-                  </tr>
-                ))}
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="text-center py-8 text-slate-400">
-                      No projects match the current filters
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            {filtered.length > 20 && (
-              <p className="text-xs text-slate-400 text-right mt-2">Showing first 20 of {filtered.length}</p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }
