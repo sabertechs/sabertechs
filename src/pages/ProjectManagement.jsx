@@ -18,6 +18,7 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { logActivity, diffFields, describeChanges } from "@/lib/activityLog";
+import { fetchAllRecords } from "@/lib/paginatedFetch";
 
 export default function ProjectManagement() {
   const queryClient = useQueryClient();
@@ -49,7 +50,17 @@ export default function ProjectManagement() {
     location: '',
     description: '',
     total_slots: '',
-    supervisor_name: ''
+    supervisor_name: '',
+    supervisor_email: ''
+  });
+
+  const { data: teamLeads = [] } = useQuery({
+    queryKey: ['activePermanentTeamLeads'],
+    queryFn: async () => {
+      const employees = await fetchAllRecords(base44.entities.Employee, { designation: 'Team Lead', status: 'active', employment_type: 'permanent' }, 'full_name');
+      return employees.filter(e => e.email).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || ''));
+    },
+    staleTime: 5 * 60 * 1000
   });
 
   const { data: projects = [] } = useQuery({
@@ -161,7 +172,8 @@ export default function ProjectManagement() {
       location: '',
       description: '',
       total_slots: '',
-      supervisor_name: ''
+      supervisor_name: '',
+      supervisor_email: ''
     });
   };
 
@@ -194,7 +206,8 @@ export default function ProjectManagement() {
       location: project.location,
       description: project.description,
       total_slots: project.total_slots || '',
-      supervisor_name: project.supervisor_name || ''
+      supervisor_name: project.supervisor_name || '',
+      supervisor_email: project.supervisor_email || ''
     });
     setShowDialog(true);
   };
@@ -262,7 +275,8 @@ export default function ProjectManagement() {
       payout: formData.payout ? parseFloat(formData.payout) : undefined,
       location: formData.location,
       description: formData.description,
-      supervisor_name: formData.supervisor_name,
+      supervisor_name: teamLeads.find(e => e.email === formData.supervisor_email)?.full_name || formData.supervisor_name || '',
+      supervisor_email: formData.supervisor_email || '',
       total_slots: formData.total_slots ? parseInt(formData.total_slots) : undefined
     };
 
@@ -764,12 +778,25 @@ export default function ProjectManagement() {
             </div>
 
             <div className="space-y-2">
-              <Label>Supervisor Name</Label>
-              <Input
-                value={formData.supervisor_name}
-                onChange={(e) => setFormData({ ...formData, supervisor_name: e.target.value })}
-                placeholder="e.g., Jaskaran Singh"
-              />
+              <Label>Project Supervisor (Team Lead)</Label>
+              <Select
+                value={formData.supervisor_email || "unassigned"}
+                onValueChange={(email) => {
+                  const selected = teamLeads.find(e => e.email === email);
+                  setFormData({ ...formData, supervisor_email: email === "unassigned" ? "" : email, supervisor_name: selected?.full_name || "" });
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="Select a Team Lead" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unassigned">No supervisor assigned</SelectItem>
+                  {teamLeads.map(employee => (
+                    <SelectItem key={employee.email} value={employee.email}>
+                      {employee.full_name} ({employee.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-slate-500">Only active permanent employees with the Team Lead designation are listed.</p>
             </div>
 
             <div className="space-y-2">
