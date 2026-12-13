@@ -79,6 +79,27 @@ export async function can(base44: any, user: any, permission: string): Promise<b
   // populated in the backend function context.
   const designation = user?.data?.designation?.toLowerCase();
   if (designation === 'admin' || user?.role === 'admin') return true;
+
   const perms = await getUserPermissions(base44, user);
-  return resolveCan(perms, permission);
+  if (resolveCan(perms, permission)) return true;
+
+  // Production safety fallback for permanent Team Leads: the auth User.data
+  // permission sync can lag behind Employee changes/workflow reactivation.
+  // Confirm the active HR record by exact email before granting project access.
+  // Contractual employees/freelancers are explicitly excluded.
+  const projectPermissions = new Set([
+    'projects.view', 'projects.create', 'projects.edit',
+    'projects.delete', 'projects.export', 'projects.analytics',
+    'projects.task_templates'
+  ]);
+  if (projectPermissions.has(permission) && user?.email) {
+    const employees = await base44.asServiceRole.entities.Employee.filter({
+      email: String(user.email).trim().toLowerCase(),
+      status: 'active',
+      designation: 'Team Lead',
+      employment_type: 'permanent',
+    });
+    if (employees.length > 0) return true;
+  }
+  return false;
 }
