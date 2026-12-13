@@ -83,23 +83,22 @@ export async function can(base44: any, user: any, permission: string): Promise<b
   const perms = await getUserPermissions(base44, user);
   if (resolveCan(perms, permission)) return true;
 
-  // Production safety fallback for permanent Team Leads: the auth User.data
-  // permission sync can lag behind Employee changes/workflow reactivation.
-  // Confirm the active HR record by exact email before granting project access.
-  // Contractual employees/freelancers are explicitly excluded.
-  const projectPermissions = new Set([
-    'projects.view', 'projects.create', 'projects.edit',
-    'projects.delete', 'projects.export', 'projects.analytics',
-    'projects.task_templates'
-  ]);
-  if (projectPermissions.has(permission) && user?.email) {
+  // Full project-management access for active permanent employees whose
+  // HR designation is Team Lead. This covers project CRUD, tasks, groups,
+  // applications and approvals, responses, templates, exports and analytics.
+  // Resolve against the HR record as well as User.data so a delayed permission
+  // sync cannot block a genuine Team Lead. Contractual freelancers are excluded.
+  if (permission.startsWith('projects.') && user?.email) {
     const employees = await base44.asServiceRole.entities.Employee.filter({
-      email: String(user.email).trim().toLowerCase(),
-      status: 'active',
-      designation: 'Team Lead',
-      employment_type: 'permanent',
+      email: String(user.email).trim(),
     });
-    if (employees.length > 0) return true;
+    const isPermanentTeamLead = employees.some((employee: any) =>
+      String(employee.email || '').trim().toLowerCase() === String(user.email).trim().toLowerCase() &&
+      String(employee.status || '').toLowerCase() === 'active' &&
+      String(employee.designation || '').trim().toLowerCase() === 'team lead' &&
+      String(employee.employment_type || '').trim().toLowerCase() === 'permanent'
+    );
+    if (isPermanentTeamLead) return true;
   }
   return false;
 }
