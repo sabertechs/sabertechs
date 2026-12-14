@@ -109,7 +109,7 @@ export default function ProjectResponsesTab({ projectId, project }) {
       const res = await base44.functions.invoke('backfillResponsesToDrive', { project_id: projectId });
       const d = res.data;
       if (d?.success) {
-        const pendingNote = d.pending ? ` · ${d.pending} response(s) still pending, run again` : '';
+        const pendingNote = d.pending ? ` · ${d.pending} file(s) still pending, run again` : '';
         toast.success(`Backed up ${d.uploaded} file(s) to Drive${d.failed ? ` (${d.failed} failed)` : ''}${pendingNote}`);
         queryClient.invalidateQueries({ queryKey: ['taskResponses', projectId], exact: true });
       } else {

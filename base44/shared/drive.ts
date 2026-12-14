@@ -152,6 +152,30 @@ export interface BackupResult {
   errors: string[];
 }
 
+interface UploadJob {
+  response: any;
+  index: number;
+  url: string;
+  folderId: string;
+  baseName: string;
+  contentType?: string;
+  fileId?: string;
+  fileUrl?: string;
+  error?: string;
+}
+
+/** Runs async work with a fixed number of parallel workers. */
+async function runPool<T>(items: T[], worker: (item: T) => Promise<void>, concurrency = 4) {
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const item = items[cursor++];
+      await worker(item);
+    }
+  });
+  await Promise.all(runners);
+}
+
 /**
  * Copies response attachments (images, videos, files) into their project's
  * Drive folder and records the Drive file ids on each response, so repeated
@@ -167,8 +191,9 @@ export async function backupResponseFiles(
   const result: BackupResult = { scanned: 0, uploaded: 0, failed: 0, skipped: 0, pending: 0, errors: [] };
   const projectFolders = new Map<string, string>();
   const taskTitles = new Map<string, string>();
-  let budgetUsed = 0;
+  const jobs: UploadJob[] = [];
 
+  // Phase 1 — work out what still needs copying (already-backed-up files are skipped).
   for (const response of responses) {
     if (response.response_type !== 'file' && response.response_type !== 'image') continue;
 
@@ -179,10 +204,6 @@ export async function backupResponseFiles(
     const recordedIds: string[] = Array.isArray(response.drive_file_ids) ? response.drive_file_ids : [];
     if (recordedIds.length >= urls.length) {
       result.skipped++;
-      continue;
-    }
-    if (budgetUsed >= maxFiles) {
-      result.pending++;
       continue;
     }
 
@@ -210,43 +231,64 @@ export async function backupResponseFiles(
       taskTitles.set(response.task_id || '', taskTitle);
     }
 
-    const fileIds = [...recordedIds];
-    const fileUrls: string[] = Array.isArray(response.drive_file_urls) ? [...response.drive_file_urls] : [];
     const baseName = `${sanitizeName(taskTitle, 40)}_${sanitizeName(response.freelancer_name, 40)}`;
+    for (let i = recordedIds.length; i < urls.length; i++) {
+      jobs.push({ response, index: i, url: urls[i], folderId, baseName });
+    }
+  }
 
-    for (let i = fileIds.length; i < urls.length; i++) {
-      if (budgetUsed >= maxFiles) {
-        result.pending++;
-        break;
-      }
-      budgetUsed++;
-      try {
-        const fileRes = await fetch(urls[i]);
-        if (!fileRes.ok) throw new Error(`download failed (${fileRes.status})`);
-        const bytes = new Uint8Array(await fileRes.arrayBuffer());
-        const contentType = fileRes.headers.get('content-type') || 'application/octet-stream';
-        const uploaded = await uploadBytes(token, {
-          name: `${baseName}_${i + 1}.${extensionFor(urls[i], contentType)}`,
-          parentId: folderId,
-          bytes,
-          contentType,
-        });
-        fileIds.push(uploaded.id);
-        fileUrls.push(uploaded.url);
-        result.uploaded++;
-      } catch (error: any) {
-        result.failed++;
-        result.errors.push(`${baseName}_${i + 1}: ${error?.message || 'upload failed'}`);
-        // Keep ids aligned with urls so a later run retries this exact file.
-        break;
-      }
+  const selected = jobs.slice(0, maxFiles);
+  result.pending = jobs.length - selected.length;
+
+  // Phase 2 — copy the files, four at a time.
+  await runPool(selected, async (job) => {
+    try {
+      const fileRes = await fetch(job.url);
+      if (!fileRes.ok) throw new Error(`download failed (${fileRes.status})`);
+      const bytes = new Uint8Array(await fileRes.arrayBuffer());
+      const contentType = fileRes.headers.get('content-type') || 'application/octet-stream';
+      const uploaded = await uploadBytes(token, {
+        name: `${job.baseName}_${job.index + 1}.${extensionFor(job.url, contentType)}`,
+        parentId: job.folderId,
+        bytes,
+        contentType,
+      });
+      job.fileId = uploaded.id;
+      job.fileUrl = uploaded.url;
+      result.uploaded++;
+    } catch (error: any) {
+      job.error = error?.message || 'upload failed';
+      result.failed++;
+      result.errors.push(`${job.baseName}_${job.index + 1}: ${job.error}`);
+    }
+  }, 4);
+
+  // Phase 3 — record the Drive ids on each response, in file order, so a later
+  // run resumes from the first file that has not been copied yet.
+  const byResponse = new Map<string, UploadJob[]>();
+  for (const job of selected) {
+    const list = byResponse.get(job.response.id) || [];
+    list.push(job);
+    byResponse.set(job.response.id, list);
+  }
+
+  for (const [responseId, responseJobs] of byResponse) {
+    const response = responseJobs[0].response;
+    const fileIds: string[] = Array.isArray(response.drive_file_ids) ? [...response.drive_file_ids] : [];
+    const fileUrls: string[] = Array.isArray(response.drive_file_urls) ? [...response.drive_file_urls] : [];
+    const ordered = [...responseJobs].sort((a, b) => a.index - b.index);
+
+    for (const job of ordered) {
+      if (job.index !== fileIds.length || !job.fileId) break;
+      fileIds.push(job.fileId);
+      fileUrls.push(job.fileUrl!);
     }
 
-    if (fileIds.length > recordedIds.length) {
-      await base44.asServiceRole.entities.TaskResponse.update(response.id, {
+    if (fileIds.length > (response.drive_file_ids?.length || 0)) {
+      await base44.asServiceRole.entities.TaskResponse.update(responseId, {
         drive_file_ids: fileIds,
         drive_file_urls: fileUrls,
-        drive_folder_url: `https://drive.google.com/drive/folders/${folderId}`,
+        drive_folder_url: `https://drive.google.com/drive/folders/${responseJobs[0].folderId}`,
         drive_backed_up_at: new Date().toISOString(),
       });
     }
