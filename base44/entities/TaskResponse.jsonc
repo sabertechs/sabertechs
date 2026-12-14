@@ -49,6 +49,29 @@
     "submission_date": {
       "type": "string",
       "format": "date-time"
+    },
+    "drive_file_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Google Drive file ids already backed up for this response \u2014 keeps Drive backups idempotent"
+    },
+    "drive_file_urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Google Drive links of the backed-up files, in the same order as the uploaded files"
+    },
+    "drive_folder_url": {
+      "type": "string",
+      "description": "Drive folder of the project this response belongs to"
+    },
+    "drive_backed_up_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the response files were last copied to Google Drive"
     }
   },
   "required": [

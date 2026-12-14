@@ -350,7 +350,12 @@ export default function ProjectManagement() {
                     const res = await base44.functions.invoke('exportProjectsToDrive');
                     if (res.data?.success) {
                       setExportResult(res.data);
-                      toast.success('Exported to Google Drive!');
+                      const c = res.data.counts || {};
+                      const f = res.data.files || {};
+                      toast.success(
+                        `Backed up ${c.projects || 0} projects and ${f.uploaded || 0} file(s) to Drive` +
+                        (f.pending ? ` · ${f.pending} file(s) pending` : '')
+                      );
                     } else {
                       toast.error(res.data?.error || 'Export failed');
                     }

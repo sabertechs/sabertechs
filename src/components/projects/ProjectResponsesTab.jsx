@@ -109,7 +109,9 @@ export default function ProjectResponsesTab({ projectId, project }) {
       const res = await base44.functions.invoke('backfillResponsesToDrive', { project_id: projectId });
       const d = res.data;
       if (d?.success) {
-        toast.success(`Synced ${d.uploaded} of ${d.total_files} file(s) to Drive${d.failed ? ` (${d.failed} failed)` : ''}`);
+        const pendingNote = d.pending ? ` · ${d.pending} response(s) still pending, run again` : '';
+        toast.success(`Backed up ${d.uploaded} file(s) to Drive${d.failed ? ` (${d.failed} failed)` : ''}${pendingNote}`);
+        queryClient.invalidateQueries({ queryKey: ['taskResponses', projectId], exact: true });
       } else {
         toast.error(d?.error || 'Sync failed');
       }
@@ -351,7 +353,20 @@ export default function ProjectResponsesTab({ projectId, project }) {
                     <tr key={response.id} className="border-b border-slate-100">
                       <td className="px-4 py-4 font-medium">{getTaskName(response.task_id)}</td>
                       <td className="px-4 py-4">{response.freelancer_name}</td>
-                      <td className="px-4 py-4">{renderResponseValue(response)}</td>
+                      <td className="px-4 py-4">
+                        {renderResponseValue(response)}
+                        {response.drive_file_urls?.length > 0 && (
+                          <a
+                            href={response.drive_file_urls[0]}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-flex items-center gap-1 text-xs text-green-700 hover:underline"
+                            title="Saved in the project's Google Drive backup folder"
+                          >
+                            <FolderOpen className="w-3 h-3" /> On Drive
+                          </a>
+                        )}
+                      </td>
                       <td className="px-4 py-4">
                         <Badge className={
                           response.status === 'approved' ? 'bg-green-100 text-green-700' :

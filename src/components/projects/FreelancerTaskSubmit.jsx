@@ -183,7 +183,6 @@ export default function FreelancerTaskSubmit({ task, existingResponse, userEmail
         if (!mountedRef.current) return;
         setUploadedFiles(prev => [...prev, { url: file_url, name: file.name }]);
         toast.success('Photo captured and uploaded!');
-        uploadToDrive(file_url, file.name);
       } catch (err) {
         if (mountedRef.current) toast.error('Failed to upload photo. Please try again.');
       } finally {
@@ -205,25 +204,31 @@ export default function FreelancerTaskSubmit({ task, existingResponse, userEmail
 
   const submitMutation = useMutation({
     mutationFn: async (payload) => {
-      if (existingResponse) {
+      const saved = existingResponse
         // Always update the existing response record — never create duplicates
-        return updateEntity('TaskResponse', existingResponse.id, {
+        ? await updateEntity('TaskResponse', existingResponse.id, {
           ...payload,
           status: 'submitted',
           submission_date: new Date().toISOString(),
           admin_notes: '' // clear previous rejection note on resubmit
+        }, { context: 'self' })
+        // No prior response exists — create a fresh one
+        : await createEntity('TaskResponse', {
+          task_id: task.id,
+          project_id: projectId,
+          freelancer_email: userEmail,
+          freelancer_name: userName,
+          ...payload,
+          status: 'submitted',
+          submission_date: new Date().toISOString()
         }, { context: 'self' });
+
+      // Copy the submitted files into the project's Drive backup folder.
+      // Non-blocking: the submission itself never waits on Drive.
+      if (saved?.id && (payload.response_type === 'file' || payload.response_type === 'image')) {
+        base44.functions.invoke('backfillResponsesToDrive', { response_id: saved.id }).catch(() => {});
       }
-      // No prior response exists — create a fresh one
-      return createEntity('TaskResponse', {
-        task_id: task.id,
-        project_id: projectId,
-        freelancer_email: userEmail,
-        freelancer_name: userName,
-        ...payload,
-        status: 'submitted',
-        submission_date: new Date().toISOString()
-      }, { context: 'self' });
+      return saved;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['myTaskResponses']);
@@ -244,7 +249,6 @@ export default function FreelancerTaskSubmit({ task, existingResponse, userEmail
       if (!mountedRef.current) return;
       setUploadedFiles(prev => [...prev, ...results]);
       toast.success(`${results.length} file(s) uploaded!`);
-      results.forEach(({ url, name }) => uploadToDrive(url, name));
     } catch (err) {
       if (mountedRef.current) toast.error('Failed to upload file(s). Please try again.');
     } finally {
@@ -252,17 +256,6 @@ export default function FreelancerTaskSubmit({ task, existingResponse, userEmail
       // Reset input so same file can be re-added if needed
       e.target.value = '';
     }
-  };
-
-  // Sync uploaded file to Google Drive (non-blocking, silent fail)
-  const uploadToDrive = (fileUrl, fileName) => {
-    base44.functions.invoke('uploadTaskFileToDrive', {
-      file_url: fileUrl,
-      project_id: projectId,
-      freelancer_name: userName,
-      task_title: task.title,
-      file_name: fileName,
-    }).catch(() => {});
   };
 
   const removeFile = (index) => {
