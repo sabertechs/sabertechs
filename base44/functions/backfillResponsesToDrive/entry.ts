@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
       token,
       responses,
       rootFolderId,
-      Number(limit) > 0 ? Number(limit) : 40,
+      Number(limit) > 0 ? Number(limit) : 15,
     );
 
     return Response.json({

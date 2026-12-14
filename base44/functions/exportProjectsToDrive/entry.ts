@@ -177,7 +177,7 @@ Deno.serve(async (req) => {
 
     // Bounded per run so the export stays inside the function time limit;
     // any remainder is picked up by the next run / Sync Old Files.
-    const files = await backupResponseFiles(base44, token, responses, rootFolderId, 40);
+    const files = await backupResponseFiles(base44, token, responses, rootFolderId, 15);
 
     return Response.json({
       success: true,

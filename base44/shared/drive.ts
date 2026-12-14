@@ -206,6 +206,12 @@ export async function backupResponseFiles(
       result.skipped++;
       continue;
     }
+    if (jobs.length >= maxFiles) {
+      // Nothing more will be copied this run — count the remainder without
+      // resolving folders or task names (that would cost thousands of reads).
+      result.pending += urls.length - recordedIds.length;
+      continue;
+    }
 
     let folderId = projectFolders.get(response.project_id || '');
     if (!folderId) {
@@ -233,12 +239,15 @@ export async function backupResponseFiles(
 
     const baseName = `${sanitizeName(taskTitle, 40)}_${sanitizeName(response.freelancer_name, 40)}`;
     for (let i = recordedIds.length; i < urls.length; i++) {
+      if (jobs.length >= maxFiles) {
+        result.pending += urls.length - i;
+        break;
+      }
       jobs.push({ response, index: i, url: urls[i], folderId, baseName });
     }
   }
 
-  const selected = jobs.slice(0, maxFiles);
-  result.pending = jobs.length - selected.length;
+  const selected = jobs;
 
   // Phase 2 — copy the files, four at a time.
   await runPool(selected, async (job) => {
