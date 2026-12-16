@@ -194,8 +194,7 @@ export default function ProjectTasksTab({ projectId, project }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
-      queryClient.invalidateQueries(['myTaskResponses']);
-      queryClient.invalidateQueries(['taskResponses']);
+      queryClient.invalidateQueries({ queryKey: ['taskResponses', projectId], exact: true });
       setShowDialog(false);
       setEditingTask(null);
       setEditingGroupIds([]);
