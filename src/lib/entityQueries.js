@@ -47,7 +47,7 @@ async function executeList(payload) {
       || /rate limit exceeded/i.test(String(backendMsg || ''));
 
     if (isRateLimited) {
-      const retryMatch = String(backendMsg || '').match(/retry after\\s+(\\d+)/i);
+      const retryMatch = String(backendMsg || '').match(/retry after\s+(\d+)/i);
       const retryMs = retryMatch ? (Number(retryMatch[1]) + 1) * 1000 : 5000;
       await wait(retryMs);
       lastListRequestAt = Date.now();
