@@ -131,7 +131,7 @@ export default function ProjectTasksTab({ projectId, project }) {
       return task;
     },
     onSuccess: (result) => {
-      queryClient.invalidateQueries(['projectTasks']);
+      queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
       setShowDialog(false);
       setShowSubTaskDialog(false);
       resetForm();
@@ -193,7 +193,7 @@ export default function ProjectTasksTab({ projectId, project }) {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['projectTasks']);
+      queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
       queryClient.invalidateQueries(['myTaskResponses']);
       queryClient.invalidateQueries(['taskResponses']);
       setShowDialog(false);
@@ -221,7 +221,7 @@ export default function ProjectTasksTab({ projectId, project }) {
       return result;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['projectTasks']);
+      queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
       toast.success('Task deleted');
     },
     onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not delete task. Please try again.')
@@ -241,7 +241,7 @@ export default function ProjectTasksTab({ projectId, project }) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['projectTasks']);
+      queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
       toast.success('Group task deleted for all members');
     },
     onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not delete group task. Please try again.')
@@ -362,7 +362,7 @@ export default function ProjectTasksTab({ projectId, project }) {
 
     setImportProgress({ active: false, current: 0, total: 0, templateName: '' });
     setShowTemplateDialog(false);
-    queryClient.invalidateQueries(['projectTasks']);
+    queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
     toast.success(`Imported ${successCount} tasks from "${template.template_name}"`);
   };
 
@@ -406,7 +406,7 @@ export default function ProjectTasksTab({ projectId, project }) {
   const unassignMutation = useMutation({
     mutationFn: ({ id }) => updateEntity('ProjectTask', id, { assigned_to: '', assigned_to_name: '', group_id: '' }),
     onSuccess: () => {
-      queryClient.invalidateQueries(['projectTasks']);
+      queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
       toast.success('Assignment removed');
     },
     onError: (error) => toast.error(error?.message || error?.response?.data?.error || 'Could not remove assignment. Please try again.')
