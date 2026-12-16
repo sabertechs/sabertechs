@@ -56,6 +56,9 @@ export default function ProjectTasksTab({ projectId, project }) {
   const { data: taskTemplates = [] } = useQuery({
     queryKey: ['taskTemplates'],
     queryFn: () => base44.entities.TaskTemplate.filter({ is_active: true }),
+    enabled: showTemplateDialog,
+    staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false
   });
 
   const { data: applications = [] } = useQuery({
@@ -68,15 +71,6 @@ export default function ProjectTasksTab({ projectId, project }) {
     queryKey: ['projectGroups', projectId],
     queryFn: () => listEntities('ProjectGroup', { project_id: projectId }),
     enabled: !!projectId
-  });
-
-  const { data: responses = [] } = useQuery({
-    queryKey: ['taskResponses', projectId],
-    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
-    enabled: !!projectId,
-    staleTime: 30000,
-    refetchOnWindowFocus: false,
-    retry: false
   });
 
   const createMutation = useMutation({
