@@ -20,7 +20,6 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { updateEntity } from "@/lib/entityMutations";
-import { listAllEntities } from "@/lib/entityQueries";
 import { logActivity } from "@/lib/activityLog";
 
 export default function ProjectApplicationsTab({ projectId, applications, status }) {
@@ -33,11 +32,18 @@ export default function ProjectApplicationsTab({ projectId, applications, status
   // filled_slots stays at 0 forever and assigned-freelancer counts are wrong.
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status, projectId: pid }) => {
-      const app = applications.find(a => a.id === id);
+      const cachedApplications = queryClient.getQueryData(['projectApplications', pid]) || applications;
+      const app = cachedApplications.find(a => a.id === id) || applications.find(a => a.id === id);
       await updateEntity('ProjectApplication', id, { status });
-      const allApps = await listAllEntities('ProjectApplication', { project_id: pid });
-      const acceptedCount = allApps.filter(a => a.status === 'accepted').length;
-      await updateEntity('Project', pid, { filled_slots: acceptedCount });
+
+      // Adjust the accepted count from the already-loaded project list.
+      // Do not issue another full ProjectApplication list request for every decision.
+      const wasAccepted = app?.status === 'accepted';
+      const willBeAccepted = status === 'accepted';
+      const acceptedCount = cachedApplications.filter(a => a.status === 'accepted').length
+        + (willBeAccepted && !wasAccepted ? 1 : 0)
+        - (!willBeAccepted && wasAccepted ? 1 : 0);
+      await updateEntity('Project', pid, { filled_slots: Math.max(0, acceptedCount) });
       logActivity({
         module: 'projects',
         action: status === 'accepted' ? 'accepted' : 'rejected',
@@ -48,11 +54,11 @@ export default function ProjectApplicationsTab({ projectId, applications, status
         source: 'Project details — Applications'
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['projectApplications']);
-      queryClient.invalidateQueries(['projects']);
-      queryClient.invalidateQueries(['project']);
-      queryClient.invalidateQueries(['allApplications']);
+    onSuccess: (_result, variables) => {
+      queryClient.setQueryData(['projectApplications', variables.projectId], (current = []) =>
+        current.map(app => app.id === variables.id ? { ...app, status: variables.status } : app)
+      );
+      queryClient.invalidateQueries({ queryKey: ['project', variables.projectId], exact: true });
       toast.success('Application status updated');
     },
     onError: (error) => {
@@ -62,8 +68,10 @@ export default function ProjectApplicationsTab({ projectId, applications, status
 
   const updateRatingMutation = useMutation({
     mutationFn: ({ id, rating }) => updateEntity('ProjectApplication', id, { rating }),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['projectApplications']);
+    onSuccess: (_result, variables) => {
+      queryClient.setQueryData(['projectApplications', projectId], (current = []) =>
+        current.map(app => app.id === variables.id ? { ...app, rating: variables.rating } : app)
+      );
     },
     onError: (error) => {
       toast.error(error?.message || error?.response?.data?.error || 'Could not update rating. Please try again.');
