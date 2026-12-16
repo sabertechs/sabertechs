@@ -65,11 +65,37 @@ export default function ProjectResponsesTab({ projectId, project }) {
         }
       }
     },
-    onSuccess: () => {
-      // Refresh only this project's two affected datasets, not every project's
-      // response/task queries in the application.
-      queryClient.invalidateQueries({ queryKey: ['taskResponses', projectId], exact: true });
-      queryClient.invalidateQueries({ queryKey: ['projectTasks', projectId], exact: true });
+    onSuccess: (_result, variables) => {
+      // Update the already-loaded project datasets locally. Invalidating these
+      // queries after every approval caused two full entity_list reads per click
+      // (TaskResponse + ProjectTask), quickly exhausting Base44's per-caller
+      // 140-requests/minute limit during bulk reviews.
+      queryClient.setQueryData(['taskResponses', projectId], (current = []) =>
+        current.map(response =>
+          response.id === variables.id
+            ? { ...response, status: variables.status, admin_notes: variables.notes }
+            : response
+        )
+      );
+
+      if (variables.status === 'approved' && variables.taskId) {
+        const remainingSubmitted = responses.some(
+          response =>
+            response.id !== variables.id &&
+            response.task_id === variables.taskId &&
+            response.status === 'submitted'
+        );
+        if (!remainingSubmitted) {
+          queryClient.setQueryData(['projectTasks', projectId], (current = []) =>
+            current.map(task =>
+              task.id === variables.taskId
+                ? { ...task, status: 'completed', progress_percentage: 100 }
+                : task
+            )
+          );
+        }
+      }
+
       setSelectedResponse(null);
       setAdminNotes('');
       toast.success('Response updated');
