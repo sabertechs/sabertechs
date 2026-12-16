@@ -64,13 +64,17 @@ export default function ProjectTasksTab({ projectId, project }) {
   const { data: applications = [] } = useQuery({
     queryKey: ['acceptedApplications', projectId],
     queryFn: () => listEntities('ProjectApplication', { project_id: projectId, status: 'accepted' }),
-    enabled: !!projectId
+    enabled: !!projectId && (showDialog || showSubTaskDialog),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false
   });
 
   const { data: groups = [] } = useQuery({
     queryKey: ['projectGroups', projectId],
     queryFn: () => listEntities('ProjectGroup', { project_id: projectId }),
-    enabled: !!projectId
+    enabled: !!projectId,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false
   });
 
   const createMutation = useMutation({
