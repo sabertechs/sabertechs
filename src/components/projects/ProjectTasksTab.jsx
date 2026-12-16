@@ -48,7 +48,7 @@ export default function ProjectTasksTab({ projectId, project }) {
     queryKey: ['projectTasks', projectId],
     queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
     enabled: !!projectId,
-    staleTime: 30000,
+    staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: false
   });
