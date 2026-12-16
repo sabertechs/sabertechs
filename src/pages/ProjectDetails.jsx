@@ -21,6 +21,7 @@ export default function ProjectDetails() {
   const queryClient = useQueryClient();
   const urlParams = new URLSearchParams(window.location.search);
   const projectId = urlParams.get('id');
+  const [activeTab, setActiveTab] = useState('applications');
 
   const { data: project, isLoading: projectLoading, error: projectError } = useQuery({
     queryKey: ['project', projectId],
@@ -28,48 +29,16 @@ export default function ProjectDetails() {
     enabled: !!projectId
   });
 
+  // Load application records only while an application-related tab is open.
+  // Other tabs own their own queries and are mounted on demand.
   const { data: applications = [] } = useQuery({
     queryKey: ['projectApplications', projectId],
     queryFn: () => listAllEntities('ProjectApplication', { project_id: projectId }, '-created_date'),
-    enabled: !!projectId,
-    staleTime: 30000,
+    enabled: !!projectId && (activeTab === 'applications' || activeTab === 'accepted'),
+    staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: false
   });
-
-  const { data: groups = [] } = useQuery({
-    queryKey: ['projectGroups', projectId],
-    queryFn: () => listAllEntities('ProjectGroup', { project_id: projectId }, '-created_date'),
-    enabled: !!projectId,
-    staleTime: 30000,
-    refetchOnWindowFocus: false,
-    retry: false
-  });
-
-  const { data: tasks = [] } = useQuery({
-    queryKey: ['projectTasks', projectId],
-    queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
-    enabled: !!projectId,
-    staleTime: 30000,
-    refetchOnWindowFocus: false,
-    retry: false
-  });
-
-  const { data: responses = [] } = useQuery({
-    queryKey: ['taskResponses', projectId],
-    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
-    enabled: !!projectId,
-    staleTime: 30000,
-    refetchOnWindowFocus: false,
-    retry: false
-  });
-
-  const acceptedCount = applications.filter(a => a.status === 'accepted').length;
-  const pendingCount = applications.filter(a => a.status === 'pending').length;
-  const activeGroups = groups.filter(g => g.status === 'active').length;
-  const responsesCount = responses.filter(r => r.status === 'submitted').length;
-  const completedTasksCount = tasks.filter(t => t.status === 'completed').length;
-  const remainingTasksCount = tasks.filter(t => t.status !== 'completed' && t.status !== 'archived').length;
 
   if (!projectId) {
     return <div className="p-8 text-center text-slate-500">No project ID provided in the URL.</div>;
@@ -154,63 +123,10 @@ export default function ProjectDetails() {
         </CardContent>
       </Card>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-blue-500 to-blue-600 text-white">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-3xl font-bold">{applications.length}</p>
-                <p className="text-blue-100 text-sm">{acceptedCount} approved, {pendingCount} pending</p>
-              </div>
-              <Users className="w-12 h-12 opacity-50" />
-            </div>
-            <p className="mt-2 font-medium">Total Applications</p>
-          </CardContent>
-        </Card>
 
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-green-500 to-green-600 text-white">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-3xl font-bold">{activeGroups}</p>
-                <p className="text-green-100 text-sm">Active project groups</p>
-              </div>
-              <CheckCircle className="w-12 h-12 opacity-50" />
-            </div>
-            <p className="mt-2 font-medium">Groups</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-purple-500 to-purple-600 text-white">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-3xl font-bold">{responses.length}</p>
-                <p className="text-purple-100 text-sm">{responsesCount} awaiting review</p>
-              </div>
-              <ListTodo className="w-12 h-12 opacity-50" />
-            </div>
-            <p className="mt-2 font-medium">Total Responses</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-orange-500 to-orange-600 text-white">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-3xl font-bold">{remainingTasksCount}</p>
-                <p className="text-orange-100 text-sm">{completedTasksCount} of {tasks.length} completed</p>
-              </div>
-              <ClipboardCheck className="w-12 h-12 opacity-50" />
-            </div>
-            <p className="mt-2 font-medium">Remaining Tasks</p>
-          </CardContent>
-        </Card>
-      </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="applications" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList>
           <TabsTrigger value="applications">Applications</TabsTrigger>
           <TabsTrigger value="accepted">Accepted Applications</TabsTrigger>
