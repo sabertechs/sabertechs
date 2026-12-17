@@ -386,6 +386,14 @@ export default function ProjectAnalytics() {
     );
   }
 
+  if (error) {
+    return (
+      <div className="m-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        Unable to load complete project analytics: {error.message || 'Please refresh and try again.'}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
