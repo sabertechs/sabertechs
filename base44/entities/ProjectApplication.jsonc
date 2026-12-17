@@ -75,6 +75,11 @@
             "data.designation": "Team Lead",
             "data.employment_type": "permanent"
           }
+        },
+        {
+          "user_condition": {
+            "data.designation": "Team Lead"
+          }
         }
       ]
     },
