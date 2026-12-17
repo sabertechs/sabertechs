@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { format, parseISO, isAfter } from "date-fns";
 
 const getTodayIST = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-import { fetchAllRecords } from "@/lib/paginatedFetch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -34,29 +33,27 @@ export default function ProjectAnalytics() {
   const [workMode, setWorkMode] = useState("all");
   const [priority, setPriority] = useState("all");
 
-  // All four data sources are paginated through fetchAllRecords to bypass the
-  // ~100 record default cap on list()/filter(). Without this, approved
-  // applications and attendance tasks beyond the first ~100 records are
-  // silently dropped, causing undercounted metrics.
-  const { data: projects = [], isLoading } = useQuery({
-    queryKey: ["projects"],
-    queryFn: () => fetchAllRecords(base44.entities.Project),
+  // A single read-only backend endpoint returns the complete analytics dataset
+  // using service-role reads after verifying the signed-in user's HR designation.
+  // This avoids client-side entity RLS silently filtering Team Lead records and
+  // reduces four independent paginated query streams to one request.
+  const { data: analyticsData, isLoading, error } = useQuery({
+    queryKey: ["projectAnalyticsData"],
+    queryFn: async () => {
+      const response = await base44.functions.invoke("getProjectAnalyticsData", {});
+      const result = response?.data || response;
+      if (result?.error) throw new Error(result.error);
+      return result;
+    },
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
   });
 
-  const { data: applications = [] } = useQuery({
-    queryKey: ["allApplications"],
-    queryFn: () => fetchAllRecords(base44.entities.ProjectApplication),
-  });
-
-  const { data: allTasks = [] } = useQuery({
-    queryKey: ["allProjectTasks"],
-    queryFn: () => fetchAllRecords(base44.entities.ProjectTask),
-  });
-
-  const { data: allResponses = [] } = useQuery({
-    queryKey: ["allTaskResponses"],
-    queryFn: () => fetchAllRecords(base44.entities.TaskResponse),
-  });
+  const projects = analyticsData?.projects || [];
+  const applications = analyticsData?.applications || [];
+  const allTasks = analyticsData?.tasks || [];
+  const allResponses = analyticsData?.responses || [];
 
   // Apply filters
   const filtered = useMemo(() => {
