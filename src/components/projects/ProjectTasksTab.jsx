@@ -474,7 +474,7 @@ export default function ProjectTasksTab({ projectId, project }) {
             ) : (
               <>
               {individualTasks.map((task) => {
-                const Icon = taskIcons[task.task_type];
+                const Icon = taskIcons[task.task_type] || FileText;
                 const subTasks = getSubTasks(task.id);
                 const dependsOnTask = task.depends_on_task_id ? getDependentTask(task.depends_on_task_id) : null;
                 const overdueTask = isOverdue(task.due_date);
