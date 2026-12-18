@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const dateFrom = String(body.dateFrom || '').trim();
     const dateTo = String(body.dateTo || '').trim();
-    const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     if (!datePattern.test(dateFrom) || !datePattern.test(dateTo) || dateFrom > dateTo) {
       return Response.json({ error: 'Please provide a valid date range.' }, { status: 400 });
     }
