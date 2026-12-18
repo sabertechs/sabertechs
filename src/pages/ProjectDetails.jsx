@@ -34,28 +34,50 @@ export default function ProjectDetails() {
   const { data: applications = [] } = useQuery({
     queryKey: ['projectApplications', projectId],
     queryFn: () => listAllEntities('ProjectApplication', { project_id: projectId }, '-created_date'),
-    enabled: !!projectId && (activeTab === 'applications' || activeTab === 'accepted'),
-    staleTime: 5 * 60 * 1000,
+    // Load once when Project Details opens. No polling or focus refetch.
+    enabled: !!projectId,
+    staleTime: 0,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false
   });
 
-  // Lightweight project-level task snapshot, visible before opening the Tasks tab.
+  // Load the project task snapshot once on page load/refresh. No background polling.
   const { data: projectTasks = [] } = useQuery({
     queryKey: ['projectTaskSummary', projectId],
     queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
     enabled: !!projectId,
-    staleTime: 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: true,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false
+  });
+
+  // Pending approvals are submitted TaskResponse records awaiting review.
+  const { data: projectResponses = [] } = useQuery({
+    queryKey: ['projectResponseSummary', projectId],
+    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
+    enabled: !!projectId,
+    staleTime: 0,
+    refetchOnMount: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false
   });
 
   const taskSummary = {
-    total: projectTasks.length,
+    total: projectTasks.filter(task => task.status !== 'archived').length,
     completed: projectTasks.filter(task => task.status === 'completed').length,
-    inProgress: projectTasks.filter(task => task.status === 'in_progress').length,
-    pending: projectTasks.filter(task => !['completed', 'in_progress', 'archived'].includes(task.status)).length,
-    archived: projectTasks.filter(task => task.status === 'archived').length,
+    pending: projectTasks.filter(task => !['completed', 'archived'].includes(task.status)).length,
+    pendingApprovals: projectResponses.filter(response => response.status === 'submitted').length,
+  };
+
+  const applicationSummary = {
+    total: applications.length,
+    accepted: applications.filter(application => application.status === 'accepted').length,
+    pending: applications.filter(application => application.status === 'pending').length,
   };
 
   if (!projectId) {
@@ -143,8 +165,44 @@ export default function ProjectDetails() {
 
 
 
-      {/* At-a-glance task performance */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* At-a-glance project, application and task performance */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7 gap-4">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">Project Requirement</p>
+              <p className="text-3xl font-bold text-slate-900">{Number(project.total_slots || 0)}</p>
+            </div>
+            <div className="rounded-xl bg-violet-100 p-3"><Users className="h-6 w-6 text-violet-600" /></div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">Applications</p>
+              <p className="text-3xl font-bold text-slate-900">{applicationSummary.total}</p>
+            </div>
+            <div className="rounded-xl bg-indigo-100 p-3"><ClipboardCheck className="h-6 w-6 text-indigo-600" /></div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">Accepted</p>
+              <p className="text-3xl font-bold text-green-600">{applicationSummary.accepted}</p>
+            </div>
+            <div className="rounded-xl bg-green-100 p-3"><CheckCircle className="h-6 w-6 text-green-600" /></div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">Pending Applications</p>
+              <p className="text-3xl font-bold text-amber-600">{applicationSummary.pending}</p>
+            </div>
+            <div className="rounded-xl bg-amber-100 p-3"><Clock className="h-6 w-6 text-amber-600" /></div>
+          </CardContent>
+        </Card>
         <Card className="border-0 shadow-sm">
           <CardContent className="pt-5 pb-5 flex items-center justify-between">
             <div>
@@ -166,10 +224,10 @@ export default function ProjectDetails() {
         <Card className="border-0 shadow-sm">
           <CardContent className="pt-5 pb-5 flex items-center justify-between">
             <div>
-              <p className="text-sm text-slate-500">In Progress</p>
-              <p className="text-3xl font-bold text-blue-600">{taskSummary.inProgress}</p>
+              <p className="text-sm text-slate-500">Pending Approval Responses</p>
+              <p className="text-3xl font-bold text-blue-600">{taskSummary.pendingApprovals}</p>
             </div>
-            <div className="rounded-xl bg-blue-100 p-3"><Clock className="h-6 w-6 text-blue-600" /></div>
+            <div className="rounded-xl bg-blue-100 p-3"><ClipboardCheck className="h-6 w-6 text-blue-600" /></div>
           </CardContent>
         </Card>
         <Card className="border-0 shadow-sm">
