@@ -208,6 +208,16 @@ export default function ProjectDetails() {
             <div className="rounded-xl bg-amber-100 p-3"><Clock className="h-6 w-6 text-amber-600" /></div>
           </CardContent>
         </Card>
+        </div>
+      </section>
+
+      {/* Task and response overview */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="h-5 w-1 rounded-full bg-blue-500" />
+          <h3 className="text-base font-semibold text-slate-800">Task & Response Overview</h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="pt-5 pb-5 flex items-center justify-between">
             <div>
@@ -244,7 +254,8 @@ export default function ProjectDetails() {
             <div className="rounded-xl bg-amber-100 p-3"><AlertCircle className="h-6 w-6 text-amber-600" /></div>
           </CardContent>
         </Card>
-      </div>
+        </div>
+      </section>
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
