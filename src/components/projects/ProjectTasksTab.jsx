@@ -77,6 +77,19 @@ export default function ProjectTasksTab({ projectId, project }) {
     refetchOnWindowFocus: false
   });
 
+  // Group-task cards need submission status per member. Load responses only
+  // when this project actually contains group tasks to avoid extra reads
+  // for ordinary projects while keeping group projects fully functional.
+  const hasGroupTasks = tasks.some(task => Boolean(task.group_id));
+  const { data: responses = [] } = useQuery({
+    queryKey: ['taskResponses', projectId],
+    queryFn: () => listAllEntities('TaskResponse', { project_id: projectId }, '-created_date'),
+    enabled: !!projectId && hasGroupTasks,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false
+  });
+
   const createMutation = useMutation({
     mutationFn: async (data) => {
       const parent = data.parent_task_id ? tasks.find(t => t.id === data.parent_task_id) : null;
