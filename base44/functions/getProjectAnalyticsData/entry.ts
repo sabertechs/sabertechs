@@ -1,21 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { can } from '../../shared/permissions.ts';
-
-// Base44 entity.filter returns an array. Use skip pagination rather than
-// expecting an { items, next_cursor } response (which silently dropped data).
-async function fetchAllRecords(entity: any, query: Record<string, unknown> = {}, sort = '-created_date') {
-  const all: any[] = [];
-  const pageSize = 500;
-  for (let page = 0; page < 50; page += 1) {
-    const batch = await entity.filter(query, sort, pageSize, page * pageSize);
-    if (!Array.isArray(batch)) {
-      throw new Error('Unexpected response while loading project analytics records.');
-    }
-    all.push(...batch);
-    if (batch.length < pageSize) break;
-  }
-  return all;
-}
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { fetchAll } from '../../shared/supervisor.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -33,17 +17,17 @@ Deno.serve(async (req) => {
         String(employee.designation || '').trim().toLowerCase() === 'team lead'
       );
 
-    const allowed = user.role === 'admin' || isTeamLead || await can(base44, user, 'projects.analytics') || await can(base44, user, 'projects.view');
+    const allowed = user.role === 'admin' || isTeamLead;
     if (!allowed) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     // Service-role reads are intentionally confined to this read-only analytics
     // endpoint. No create/update/delete operations are exposed.
     const service = base44.asServiceRole.entities;
     const [projects, applications, tasks, responses] = await Promise.all([
-      fetchAllRecords(service.Project),
-      fetchAllRecords(service.ProjectApplication),
-      fetchAllRecords(service.ProjectTask),
-      fetchAllRecords(service.TaskResponse),
+      fetchAll(service.Project, {}, 50),
+      fetchAll(service.ProjectApplication, {}, 50),
+      fetchAll(service.ProjectTask, {}, 50),
+      fetchAll(service.TaskResponse, {}, 50),
     ]);
 
     return Response.json({ projects, applications, tasks, responses });
