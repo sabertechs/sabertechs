@@ -34,7 +34,7 @@ export default function GroupTaskCard({ taskGroup, groupName, groupMembers, resp
   };
 
   const getMemberStatus = (email) => {
-    const memberResponses = responses
+    const memberResponses = (Array.isArray(responses) ? responses : [])
       .filter(r => allTaskIds.includes(r.task_id) && r.freelancer_email === email)
       .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
     if (memberResponses.length === 0)
@@ -86,7 +86,7 @@ export default function GroupTaskCard({ taskGroup, groupName, groupMembers, resp
                 </div>
                 {firstTask.description && <p className="text-sm text-slate-600 mb-2">{firstTask.description}</p>}
                 <div className="flex flex-wrap gap-2 mb-3">
-                  <Badge variant="outline">{firstTask.task_type.replace('_', ' ')}</Badge>
+                  <Badge variant="outline">{String(firstTask.task_type || 'text_entry').replace(/_/g, ' ')}</Badge>
                   <Badge className={priorityColor}>{firstTask.priority}</Badge>
                   {firstTask.is_required && <Badge className="bg-red-100 text-red-700">Required</Badge>}
                   {firstTask.due_date && (
