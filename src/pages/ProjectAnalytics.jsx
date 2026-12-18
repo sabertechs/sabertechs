@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { Briefcase, CheckCircle, Clock, AlertTriangle, TrendingUp, IndianRupee, MapPin, Trophy, TrendingDown, Users, XCircle, Camera } from "lucide-react";
+import { Briefcase, CheckCircle, Clock, AlertTriangle, TrendingUp, IndianRupee, MapPin, Trophy, TrendingDown, Users, XCircle, Camera, Loader2, RefreshCw } from "lucide-react";
 
 const STATUS_COLORS = {
   draft: "#94a3b8",
@@ -30,6 +30,8 @@ const PRIORITY_COLORS = {
 export default function ProjectAnalytics() {
   const [dateFrom, setDateFrom] = useState(getTodayIST);
   const [dateTo, setDateTo] = useState(getTodayIST);
+  const [appliedDateFrom, setAppliedDateFrom] = useState(getTodayIST);
+  const [appliedDateTo, setAppliedDateTo] = useState(getTodayIST);
   const [workMode, setWorkMode] = useState("all");
   const [priority, setPriority] = useState("all");
 
@@ -37,10 +39,13 @@ export default function ProjectAnalytics() {
   // using service-role reads after verifying the signed-in user's HR designation.
   // This avoids client-side entity RLS silently filtering Team Lead records and
   // reduces four independent paginated query streams to one request.
-  const { data: analyticsData, isLoading, error } = useQuery({
-    queryKey: ["projectAnalyticsData"],
+  const { data: analyticsData, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ["projectAnalyticsData", appliedDateFrom, appliedDateTo],
     queryFn: async () => {
-      const response = await base44.functions.invoke("getProjectAnalyticsData", {});
+      const response = await base44.functions.invoke("getProjectAnalyticsData", {
+        dateFrom: appliedDateFrom,
+        dateTo: appliedDateTo
+      });
       const result = response?.data || response;
       if (result?.error) throw new Error(result.error);
       return result;
@@ -455,14 +460,31 @@ export default function ProjectAnalytics() {
           </div>
           {(dateFrom || dateTo || workMode !== "all" || priority !== "all") && (
             <button
-              onClick={() => { const today = getTodayIST(); setDateFrom(today); setDateTo(today); setWorkMode("all"); setPriority("all"); }}
+              onClick={() => { const today = getTodayIST(); setDateFrom(today); setDateTo(today); setAppliedDateFrom(today); setAppliedDateTo(today); setWorkMode("all"); setPriority("all"); }}
               className="text-sm text-indigo-600 hover:underline mt-5"
             >
-              Clear filters
+              Reset to today
             </button>
           )}
+          <button
+            onClick={() => { setAppliedDateFrom(dateFrom); setAppliedDateTo(dateTo); }}
+            disabled={isFetching || !dateFrom || !dateTo || dateFrom > dateTo}
+            className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Go
+          </button>
+          <button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            title="Reload the currently applied date range"
+            className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw className={isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+            Refresh
+          </button>
           <div className="ml-auto text-sm text-slate-500 mt-5">
-            Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of {projects.length} projects
+            Showing <span className="font-semibold text-slate-700">{filtered.length}</span> projects for {appliedDateFrom} to {appliedDateTo}
           </div>
         </div>
       </div>
