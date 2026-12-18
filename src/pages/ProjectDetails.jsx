@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, CheckCircle, ListTodo, DollarSign, ArrowLeft, ClipboardCheck } from "lucide-react";
+import { Users, CheckCircle, ListTodo, DollarSign, ArrowLeft, ClipboardCheck, Clock, AlertCircle } from "lucide-react";
 import ProjectApplicationsTab from "@/components/projects/ProjectApplicationsTab";
 import ProjectTasksTab from "@/components/projects/ProjectTasksTab";
 import ProjectGroupsTab from "@/components/projects/ProjectGroupsTab";
@@ -39,6 +39,24 @@ export default function ProjectDetails() {
     refetchOnWindowFocus: false,
     retry: false
   });
+
+  // Lightweight project-level task snapshot, visible before opening the Tasks tab.
+  const { data: projectTasks = [] } = useQuery({
+    queryKey: ['projectTaskSummary', projectId],
+    queryFn: () => listAllEntities('ProjectTask', { project_id: projectId }, 'created_date'),
+    enabled: !!projectId,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false
+  });
+
+  const taskSummary = {
+    total: projectTasks.length,
+    completed: projectTasks.filter(task => task.status === 'completed').length,
+    inProgress: projectTasks.filter(task => task.status === 'in_progress').length,
+    pending: projectTasks.filter(task => !['completed', 'in_progress', 'archived'].includes(task.status)).length,
+    archived: projectTasks.filter(task => task.status === 'archived').length,
+  };
 
   if (!projectId) {
     return <div className="p-8 text-center text-slate-500">No project ID provided in the URL.</div>;
@@ -124,6 +142,46 @@ export default function ProjectDetails() {
       </Card>
 
 
+
+      {/* At-a-glance task performance */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">Total Tasks</p>
+              <p className="text-3xl font-bold text-slate-900">{taskSummary.total}</p>
+            </div>
+            <div className="rounded-xl bg-indigo-100 p-3"><ListTodo className="h-6 w-6 text-indigo-600" /></div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">Completed</p>
+              <p className="text-3xl font-bold text-green-600">{taskSummary.completed}</p>
+            </div>
+            <div className="rounded-xl bg-green-100 p-3"><CheckCircle className="h-6 w-6 text-green-600" /></div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">In Progress</p>
+              <p className="text-3xl font-bold text-blue-600">{taskSummary.inProgress}</p>
+            </div>
+            <div className="rounded-xl bg-blue-100 p-3"><Clock className="h-6 w-6 text-blue-600" /></div>
+          </CardContent>
+        </Card>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="pt-5 pb-5 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-slate-500">Pending</p>
+              <p className="text-3xl font-bold text-amber-600">{taskSummary.pending}</p>
+            </div>
+            <div className="rounded-xl bg-amber-100 p-3"><AlertCircle className="h-6 w-6 text-amber-600" /></div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
