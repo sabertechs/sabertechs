@@ -89,7 +89,7 @@ export default function GroupTaskCard({ taskGroup, groupName, groupMembers, resp
                   <Badge variant="outline">{String(firstTask.task_type || 'text_entry').replace(/_/g, ' ')}</Badge>
                   <Badge className={priorityColor}>{firstTask.priority}</Badge>
                   {firstTask.is_required && <Badge className="bg-red-100 text-red-700">Required</Badge>}
-                  {firstTask.due_date && (
+                  {firstTask.due_date && Number.isFinite(new Date(firstTask.due_date).getTime()) && (
                     <Badge variant="outline" className={isOverdue ? 'border-red-500 text-red-700' : ''}>
                       Due: {format(new Date(firstTask.due_date), 'MMM d')}
                     </Badge>
