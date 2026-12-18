@@ -165,8 +165,13 @@ export default function ProjectDetails() {
 
 
 
-      {/* At-a-glance project, application and task performance */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7 gap-4">
+      {/* Project and application overview */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="h-5 w-1 rounded-full bg-violet-500" />
+          <h3 className="text-base font-semibold text-slate-800">Project & Application Overview</h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Card className="border-0 shadow-sm">
           <CardContent className="pt-5 pb-5 flex items-center justify-between">
             <div>
