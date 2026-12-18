@@ -274,7 +274,10 @@ export default function ProjectAnalytics() {
   }, [filtered, tasksByProject]);
 
   // Supervisor-level project performance using the supervisor selected on each project.
+  const canViewSupervisorPerformance = analyticsData?.canViewSupervisorPerformance === true;
+
   const supervisorPerformance = useMemo(() => {
+    if (!canViewSupervisorPerformance) return [];
     const map = {};
     filtered.forEach(project => {
       const key = (project.supervisor_email || project.supervisor_name || '').trim();
@@ -298,7 +301,7 @@ export default function ProjectAnalytics() {
       ...row,
       taskCompletionPct: row.totalTasks ? Math.round(row.completedTasks / row.totalTasks * 100) : 0
     })).sort((a, b) => b.taskCompletionPct - a.taskCompletionPct || b.projects - a.projects);
-  }, [filtered, tasksByProject, acceptedByProject, allResponses]);
+  }, [canViewSupervisorPerformance, filtered, tasksByProject, acceptedByProject, allResponses]);
 
   // Center performance (group by location)
   const centerPerformance = useMemo(() => {
@@ -758,7 +761,8 @@ export default function ProjectAnalytics() {
         </Card>
       </div>
 
-      {/* Supervisor Performance */}
+      {/* Supervisor Performance: management roles only */}
+      {canViewSupervisorPerformance && (
       <Card className="border border-slate-200">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold text-slate-700">Supervisor-wise Project Performance</CardTitle>
@@ -799,6 +803,7 @@ export default function ProjectAnalytics() {
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Center Performance */}
       {centerPerformance.length > 0 && (
