@@ -69,14 +69,13 @@ export default function ProjectAnalytics() {
         const projectStart = p.start_date ? parseISO(p.start_date) : null;
         const projectEnd = p.end_date ? parseISO(p.end_date) : null;
         // Project must overlap the selected date range
-        if (dateFrom && projectEnd && projectEnd < parseISO(dateFrom)) return false;
-        if (dateTo && projectStart && projectStart > parseISO(dateTo)) return false;
-        // If project has no dates, exclude it when a date filter is active
+        if (appliedDateFrom && projectEnd && projectEnd < parseISO(appliedDateFrom)) return false;
+        if (appliedDateTo && projectStart && projectStart > parseISO(appliedDateTo)) return false;
         if (!projectStart && !projectEnd) return false;
       }
       return true;
     });
-  }, [projects, workMode, priority, dateFrom, dateTo]);
+  }, [projects, workMode, priority, appliedDateFrom, appliedDateTo]);
 
   // Key metrics
   const metrics = useMemo(() => {
@@ -153,14 +152,14 @@ export default function ProjectAnalytics() {
   // --- Manpower & Centre Attendance ---
   // Attendance respects the date-range filter. When no range is set, it counts
   // all submissions (all-time) so historical check-ins remain visible.
-  const attendanceRangeLabel = dateFrom || dateTo
-    ? `${dateFrom || 'Start'} → ${dateTo || 'Today'}`
+  const attendanceRangeLabel = appliedDateFrom || appliedDateTo
+    ? `${appliedDateFrom || 'Start'} → ${appliedDateTo || 'Today'}`
     : 'All Time';
   const inAttendanceRange = (submissionDate) => {
     if (!submissionDate) return false;
     const d = format(new Date(submissionDate), 'yyyy-MM-dd');
-    if (dateFrom && d < dateFrom) return false;
-    if (dateTo && d > dateTo) return false;
+    if (appliedDateFrom && d < appliedDateFrom) return false;
+    if (appliedDateTo && d > appliedDateTo) return false;
     return true;
   };
 
@@ -215,7 +214,7 @@ export default function ProjectAnalytics() {
         shortfall: (p.total_slots || 0) > 0 ? Math.max(0, p.total_slots - assigned.length) : 0,
       };
     }).filter(p => p.assigned > 0 || p.requirement > 0);
-  }, [filtered, acceptedByProject, attendanceTaskIdsByProject, allResponses, dateFrom, dateTo]);
+  }, [filtered, acceptedByProject, attendanceTaskIdsByProject, allResponses, appliedDateFrom, appliedDateTo]);
 
   const totalAssignedToday = attendanceByProject.reduce((s, p) => s + p.assigned, 0);
   const totalCheckedInToday = attendanceByProject.reduce((s, p) => s + p.checkedIn, 0);
@@ -388,8 +387,10 @@ export default function ProjectAnalytics() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64 text-slate-400">
-        Loading analytics...
+      <div className="flex flex-col items-center justify-center h-64 gap-3 text-slate-500">
+        <Loader2 className="h-9 w-9 animate-spin text-indigo-600" />
+        <p className="text-sm font-medium">Loading project analytics for {appliedDateFrom}…</p>
+        <p className="text-xs text-slate-400">Retrieving only projects and activity in the selected date range</p>
       </div>
     );
   }
