@@ -83,11 +83,10 @@ export async function can(base44: any, user: any, permission: string): Promise<b
   const perms = await getUserPermissions(base44, user);
   if (resolveCan(perms, permission)) return true;
 
-  // Full project-management access for active permanent employees whose
-  // HR designation is Team Lead. This covers project CRUD, tasks, groups,
-  // applications and approvals, responses, templates, exports and analytics.
-  // Resolve against the HR record as well as User.data so a delayed permission
-  // sync cannot block a genuine Team Lead. Contractual freelancers are excluded.
+  // Full project-management access for any active employee whose HR
+  // designation is Team Lead. Project supervisor status is separate from
+  // employment type; Team Leads must be able to manage project tasks regardless
+  // of whether their HR employment type is permanent or contractual.
   if (permission.startsWith('projects.') && user?.email) {
     const employees = await base44.asServiceRole.entities.Employee.filter({
       email: String(user.email).trim(),
@@ -95,8 +94,7 @@ export async function can(base44: any, user: any, permission: string): Promise<b
     const isPermanentTeamLead = employees.some((employee: any) =>
       String(employee.email || '').trim().toLowerCase() === String(user.email).trim().toLowerCase() &&
       String(employee.status || '').toLowerCase() === 'active' &&
-      String(employee.designation || '').trim().toLowerCase() === 'team lead' &&
-      String(employee.employment_type || '').trim().toLowerCase() === 'permanent'
+      String(employee.designation || '').trim().toLowerCase() === 'team lead'
     );
     if (isPermanentTeamLead) return true;
   }
