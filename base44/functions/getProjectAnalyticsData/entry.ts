@@ -10,15 +10,21 @@ Deno.serve(async (req) => {
     // Verify Team Lead designation against the authoritative Employee record.
     // This avoids relying on potentially stale User.data or client-side entity RLS.
     const employeeRows = await base44.asServiceRole.entities.Employee.filter({ email: String(user.email).trim() });
-    const isTeamLead = String(user?.data?.designation || '').trim().toLowerCase() === 'team lead'
-      || employeeRows.some((employee: any) =>
-        String(employee.email || '').trim().toLowerCase() === String(user.email).trim().toLowerCase() &&
-        String(employee.status || '').trim().toLowerCase() === 'active' &&
-        String(employee.designation || '').trim().toLowerCase() === 'team lead'
-      );
-
-    const allowed = user.role === 'admin' || isTeamLead;
+    const employee = employeeRows.find((row: any) =>
+      String(row.email || '').trim().toLowerCase() === String(user.email).trim().toLowerCase() &&
+      String(row.status || '').trim().toLowerCase() === 'active'
+    );
+    const designation = String(user?.data?.designation || employee?.designation || '').trim().toLowerCase();
+    const isTeamLead = designation === 'team lead';
+    const allowed = user.role === 'admin' || designation === 'admin' || isTeamLead ||
+      designation === 'manager' || designation === 'senior manager' || designation === 'hr head';
     if (!allowed) return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+    // The supervisor table is management-only. This flag controls its rendering
+    // and local aggregation; Team Leads continue receiving the shared project
+    // analytics dataset but do not build or display supervisor-level rankings.
+    const canViewSupervisorPerformance = user.role === 'admin' ||
+      ['admin', 'manager', 'senior manager', 'hr head'].includes(designation);
 
     // Service-role reads are intentionally confined to this read-only analytics
     // endpoint. No create/update/delete operations are exposed.
@@ -30,7 +36,7 @@ Deno.serve(async (req) => {
       fetchAll(service.TaskResponse, {}, 50),
     ]);
 
-    return Response.json({ projects, applications, tasks, responses });
+    return Response.json({ projects, applications, tasks, responses, canViewSupervisorPerformance });
   } catch (error) {
     console.error('getProjectAnalyticsData error:', error?.message || error);
     return Response.json({ error: error?.message || String(error) }, { status: 500 });
