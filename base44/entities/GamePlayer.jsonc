@@ -47,5 +47,28 @@
   },
   "required": [
     "employee_email"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "data.employee_email": "{{user.email}}"
+    },
+    "read": null,
+    "update": {
+      "$or": [
+        {
+          "data.employee_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }
